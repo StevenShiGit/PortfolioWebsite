@@ -2,20 +2,136 @@ import mysql.connector
 from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
-"""
-Current Parameters:
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    first_name VARCHAR(50) NOT NULL,
-    last_name VARCHAR(50) NOT NULL,
-    birth_date DATE NOT NULL,
-    gender ENUM('Male', 'Female', 'Other') NOT NULL,
-    healthcard_number VARCHAR(20) NOT NULL,
-    phone_number VARCHAR(15) NOT NULL,
-    email_address VARCHAR(100) NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    address VARCHAR(255) NOT NULL,
-    postal_code VARCHAR(10) NOT NULL,
-    biography TEXT
+# Run the following SQL to set up dev database
+# See "schema.dbml" for instructions on updating this SQL when updating database schema
+dev_db_setup_query = """
+CREATE TABLE `patients` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `first_name` VARCHAR(50) NOT NULL,
+  `last_name` VARCHAR(50) NOT NULL,
+  `birth_date` DATE NOT NULL,
+  `gender` ENUM(Male,Female,Other) NOT NULL,
+  `healthcard_number` VARCHAR(20) NOT NULL,
+  `phone_number` VARCHAR(15) NOT NULL,
+  `email_address` VARCHAR(100) NOT NULL,
+  `password` VARCHAR(255) NOT NULL,
+  `address` VARCHAR(255) NOT NULL,
+  `postal_code` VARCHAR(10) NOT NULL,
+  `biography` TEXT
+);
+
+CREATE TABLE `admin` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `username` VARCHAR(100) NOT NULL,
+  `password` VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE `logs` (
+  `logs_ID` INT PRIMARY KEY AUTO_INCREMENT,
+  `logs_STATUS` VARCHAR(255) NOT NULL,
+  `logs_NAME` VARCHAR(255) NOT NULL,
+  `admin_id` INT NOT NULL,
+  `patient_id` INT NOT NULL,
+  `logs_startdate` DATE NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+  `logs_enddate` DATE NOT NULL,
+  `daysperweek` INT NOT NULL DEFAULT 7,
+  `target_HR` VARCHAR(255),
+  `prescription` VARCHAR(255),
+  `other_comments` MEDIUMTEXT,
+  `created_on_app` BOOLEAN
+);
+
+CREATE TABLE `exc_logs` (
+  `id` INT AUTO_INCREMENT,
+  `log_id` INT NOT NULL,
+  `admin_id` INT NOT NULL,
+  `patient_id` INT NOT NULL,
+  `day_number_entry` INT NOT NULL,
+  `exc_date` DATE,
+  `exc_weight` FLOAT,
+  `exc_type` VARCHAR(255),
+  `exc_distance` FLOAT,
+  `exc_duration` FLOAT,
+  `exc_resting_hr` FLOAT,
+  `exc_active_hr` FLOAT,
+  `exc_resting_bp` VARCHAR(255),
+  `exc_active_bp` VARCHAR(255),
+  `exc_RPE` INT,
+  `exc_RTC` VARCHAR(255),
+  `exc_row_comments` VARCHAR(255),
+  `exc_pre_BS` INT,
+  `exc_post_BS` INT,
+  `hospital_visit_status` VARCHAR(5),
+  `final_comments` MEDIUMTEXT
+);
+
+CREATE TABLE `training_logs` (
+  `id` INT AUTO_INCREMENT,
+  `log_id` INT NOT NULL,
+  `admin_id` INT NOT NULL,
+  `patient_id` INT NOT NULL,
+  `day_number_entry` INT NOT NULL,
+  `date_entry` DATE,
+  `sets_entry` INT,
+  `upperthigh_weightcolor` VARCHAR(255),
+  `chest_weightcolor` VARCHAR(255),
+  `calf_weightcolor` VARCHAR(255),
+  `triceps_weightcolor` VARCHAR(255),
+  `back_weightcolor` VARCHAR(255),
+  `biceps_weightcolor` VARCHAR(255),
+  `shoulders_weightcolor` VARCHAR(255),
+  `other_weightcolor` VARCHAR(255),
+  `upperthigh_reps` INT,
+  `chest_reps` INT,
+  `calf_reps` INT,
+  `back_reps` INT,
+  `biceps_reps` INT,
+  `shoulders_reps` INT,
+  `other_reps` INT,
+  `upperthigh_RPE` INT,
+  `chest_RPE` INT,
+  `triceps_RPE` INT,
+  `back_RPE` INT,
+  `biceps_RPE` INT,
+  `shoulders_RPE` INT,
+  `other_RPE` INT,
+  `other_exercise_Name` VARCHAR(255)
+);
+
+CREATE TABLE `exc_training_reflection_logs` (
+  `log_id` INT NOT NULL,
+  `admin_id` INT NOT NULL,
+  `patient_id` INT NOT NULL,
+  `check_sunday` BOOLEAN,
+  `check_monday` BOOLEAN,
+  `check_tuesday` BOOLEAN,
+  `check_wednesday` BOOLEAN,
+  `check_thursday` BOOLEAN,
+  `check_friday` BOOLEAN,
+  `check_saturday` BOOLEAN,
+  `comments_sunday` VARCHAR(255),
+  `comments_monday` VARCHAR(255),
+  `comments_tuesday` VARCHAR(255),
+  `comments_wednesday` VARCHAR(255),
+  `comments_thursday` VARCHAR(255),
+  `comments_friday` VARCHAR(255),
+  `comments_saturday` VARCHAR(255)
+);
+
+ALTER TABLE `logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
+ALTER TABLE `logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 """
 
 mydb = mysql.connector.connect(
@@ -33,15 +149,14 @@ mycursor.execute("CREATE DATABASE sampledb")
 mydb = mysql.connector.connect(
     host='localhost',
     user='root',
-    password='1234', # or some other password
+    password=getenv("MYSQL_PWD"), # or some other password
     database='sampledb'
 )
 
 mycursor = mydb.cursor()
 
-# then make the necessary tables (update the parameters as needed)
-mycursor.execute("CREATE TABLE patients (id INT AUTO_INCREMENT PRIMARY KEY, first_name VARCHAR(50) NOT NULL, last_name VARCHAR(50) NOT NULL, birth_date DATE NOT NULL, gender ENUM('Male', 'Female', 'Other') NOT NULL, healthcard_number VARCHAR(20) NOT NULL, phone_number VARCHAR(15) NOT NULL, email_address VARCHAR(100) NOT NULL, password VARCHAR(255) NOT NULL,address VARCHAR(255) NOT NULL, postal_code VARCHAR(10) NOT NULL, biography TEXT)")
-mycursor.execute("CREATE TABLE admin (id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(100) NOT NULL, password VARCHAR(255) NOT NULL)")
-mycursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+# then make the necessary tables (update as needed)
+mycursor.execute(dev_db_setup_query)
+# mycursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
 
 mydb.commit()
