@@ -3,7 +3,7 @@ from flask_bcrypt import Bcrypt, generate_password_hash, check_password_hash
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
 import mysql.connector
-from datetime import timedelta
+from datetime import timedelta, date
 from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
@@ -125,6 +125,94 @@ def admin_dashboard():
         return jsonify({"username": user['username']}), 200
     
     return jsonify({"msg": "User not found"}), 404
+
+"""
+Log actions:
+
+Create (POST)
+- assume user provides valid input
+- store parsed data in logs table, return logs_ID
+
+Read (GET)
+Delete (DELETE)
+
+"""
+
+def get_id_from_username(username):
+    admin_cursor = mydb.cursor()
+    admin_cursor.execute("SELECT id FROM admin WHERE username = %s", (username,))
+    admin_id = admin_cursor.fetchone()
+    admin_cursor.close()
+    return admin_id if admin_id else None
+
+def get_logs_status(logs_startdate):
+    status = 'Inaccessible'
+    curr_date = date.today()
+    start_date = date.fromisoformat(logs_startdate)
+    if curr_date > start_date:
+        status = 'Accessible'
+    return status
+    
+def get_end_date(logs_startdate, daysperweek):
+    end_date = date.fromisoformat(logs_startdate) + timedelta(days=daysperweek)
+    return end_date.isoformat()
+
+@app.route('/log', methods=['POST', 'GET', 'DELETE'])
+@jwt_required()
+def log():
+    claims = get_jwt()
+    data = request.get_json()
+    if request.method == 'POST': # creating new log
+        patient_id = get_jwt_identity() if claims['role'] != 'admin' else data['patient_id']
+        logs_NAME = data['logs_NAME']
+        logs_startdate = data['logs_startdate']
+        daysperweek = data['daysperweek']
+        target_HR = data['target_HR']
+        prescription = data['prescription']
+        other_comments = data['other_comments']
+        created_on_app = data['created_on_app']
+        
+        logs_STATUS = get_logs_status(logs_startdate)
+        logs_enddate = get_end_date(logs_startdate, daysperweek)
+        
+        log_query = "INSERT INTO logs (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, target_HR, prescription, other_comments, created_on_app) VALUES (%s, %s ,%s, %s, %s, %s, %s, %s, %s, %s);"
+        log_params = (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, target_HR, prescription, other_comments, created_on_app)
+        
+        log_cursor = mydb.cursor()
+        log_id = 0
+        
+        try:
+            log_cursor.execute(log_query, log_params)
+            mydb.commit()
+        
+            if 'admin_username' in data.keys() and len(data['admin_username']) > 0:
+                admin_id = get_id_from_username(data['admin_username'])
+                log_cursor.execute("INSERT INTO logs (admin_id) VALUES (%s);", (admin_id,))
+                mydb.commit()
+            
+            log_id = log_cursor.lastrowid
+            print('log_id: ', log_id)
+            log_cursor.close()
+        except Exception as e:
+            print(str(e))
+            return jsonify({"msg": f"An error occurred: {str(e)}"}), 500
+        
+        cursor = mydb.cursor()
+        cursor.execute("SELECT * FROM logs WHERE logs_ID = %s", (log_id,))
+        print(cursor.fetchall())
+        cursor.close()
+        
+        return jsonify({"id": log_id}), 201
+
+    elif request.method == 'DELETE':
+        log_id = data['logs_ID']
+        log_cursor = mydb.cursor()
+        log_cursor.execute("DELETE FROM logs WHERE logs_ID = %s;", (log_id))
+        mydb.commit()
+        pass
+    elif request.method == 'GET':
+        pass
+    
 
 if __name__ == '__main__':
     app.run(debug=True)
