@@ -2,9 +2,9 @@ import mysql.connector
 from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
-# Run the following SQL to set up dev database
+
 # See "schema.dbml" for instructions on updating this SQL when updating database schema
-dev_db_setup_query = """
+dev_db_setup_queries = """
 CREATE TABLE `patients` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `first_name` VARCHAR(50) NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE `logs` (
 );
 
 CREATE TABLE `exc_logs` (
-  `id` INT AUTO_INCREMENT,
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT NOT NULL,
   `patient_id` INT NOT NULL,
@@ -66,7 +66,7 @@ CREATE TABLE `exc_logs` (
 );
 
 CREATE TABLE `training_logs` (
-  `id` INT AUTO_INCREMENT,
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT NOT NULL,
   `patient_id` INT NOT NULL,
@@ -99,6 +99,7 @@ CREATE TABLE `training_logs` (
 );
 
 CREATE TABLE `exc_training_reflection_logs` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT NOT NULL,
   `patient_id` INT NOT NULL,
@@ -134,29 +135,33 @@ ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`admin_id`) REFERENC
 ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 """
 
-mydb = mysql.connector.connect(
-    host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"), # or some other password
-    # database='sampledb'
-)
+# connection = mysql.connector.connect(
+#     host='localhost',
+#     user='root',
+#     password=getenv("MYSQL_PWD"), # or some other password
+#     database='sampledb'
+# )
 
 # first create the database
-mycursor = mydb.cursor()
-mycursor.execute("CREATE DATABASE sampledb")
+# cursor = connection.cursor()
+# cursor.execute("CREATE DATABASE sampledb")
 
 # then connect into the database
-mydb = mysql.connector.connect(
+connection = mysql.connector.connect(
     host='localhost',
     user='root',
     password=getenv("MYSQL_PWD"), # or some other password
     database='sampledb'
 )
 
-mycursor = mydb.cursor()
+cursor = connection.cursor()
 
 # then make the necessary tables (update as needed)
-mycursor.execute(dev_db_setup_query)
-# mycursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+for result in cursor.execute(dev_db_setup_queries, multi=True):
+    if result.with_rows:
+        print(result.fetchall())
+# cursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+# cursor.commit()
 
-mydb.commit()
+cursor.close()
+connection.close()

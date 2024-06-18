@@ -48,7 +48,7 @@ Table logs{
 }
 
 Table exc_logs {
-  id INT [INCREMENT]
+  id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
   admin_id INT [NOT NULL, ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
@@ -72,7 +72,7 @@ Table exc_logs {
 }
 
 Table training_logs{
-  id INT [INCREMENT]
+  id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
   admin_id INT [NOT NULL, ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
@@ -105,6 +105,7 @@ Table training_logs{
 }
     
 Table exc_training_reflection_logs{
+  id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
   admin_id INT [NOT NULL, ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
