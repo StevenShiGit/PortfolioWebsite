@@ -10,7 +10,7 @@ CREATE TABLE `patients` (
   `first_name` VARCHAR(50) NOT NULL,
   `last_name` VARCHAR(50) NOT NULL,
   `birth_date` DATE NOT NULL,
-  `gender` ENUM(Male,Female,Other) NOT NULL,
+  `gender` ENUM('Male','Female','Other') NOT NULL,
   `healthcard_number` VARCHAR(20) NOT NULL,
   `phone_number` VARCHAR(15) NOT NULL,
   `email_address` VARCHAR(100) NOT NULL,
@@ -141,7 +141,7 @@ connection = mysql.connector.connect(
     password=getenv("MYSQL_PWD"), # or some other password
 )
 
-first create the database
+# first create the database
 cursor = connection.cursor()
 cursor.execute("CREATE DATABASE sampledb")
 
@@ -164,7 +164,7 @@ cursor.close()
 
 cursor = connection.cursor()
 cursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
-cursor.commit()
+connection.commit()
 cursor.close()
 
 connection.close()
