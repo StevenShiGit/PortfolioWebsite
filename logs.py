@@ -4,7 +4,7 @@ import mysql.connector
 def get_id_from_username(username, db):
     admin_cursor = db.cursor()
     admin_cursor.execute("SELECT id FROM admin WHERE username = %s", (username,))
-    admin_id = admin_cursor.fetchone()
+    admin_id = admin_cursor.fetchone()[0]
     admin_cursor.close()
     return admin_id if admin_id else None
 
@@ -73,7 +73,6 @@ def create_log(data, db):
         log_cursor.execute(log_query, log_params)
         db.commit()
         log_id = log_cursor.lastrowid
-        print('log_id: ', log_id)
         log_cursor.close()
     except mysql.connector.Error as e:
         print(f"Something went wrong: {e}")
@@ -83,12 +82,12 @@ def create_log(data, db):
         log_cursor.close()
     
     if 'admin_username' in data.keys() and len(data['admin_username']) > 0:
-        admin_id = get_id_from_username(data['admin_username'])
+        admin_id = get_id_from_username(data['admin_username'], db)
         if admin_id:
             try:
                 admin_cursor = db.cursor()
                 admin_cursor.execute("START TRANSACTION")
-                admin_cursor.execute("INSERT INTO logs (admin_id) VALUES (%s) WHERE logs_ID = %s;", (admin_id, log_id))
+                admin_cursor.execute("UPDATE logs SET admin_id = %s WHERE logs_ID = %s;", (admin_id, log_id))
                 db.commit()
                 admin_cursor.close()
             except mysql.connector.Error as e:

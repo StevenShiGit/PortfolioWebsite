@@ -145,8 +145,8 @@ Delete (DELETE)
 @jwt_required()
 def log():
     claims = get_jwt()
-    patient_id = get_jwt_identity() if claims['role'] != 'admin' else data['patient_id']
     data = request.get_json()
+    patient_id = get_jwt_identity() if claims['role'] != 'admin' else data['patient_id']
     data['patient_id'] = patient_id
     if request.method == 'POST': # creating new log
         created_on_app = data['created_on_app']
