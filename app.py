@@ -4,6 +4,9 @@ from flask_jwt_extended import JWTManager, create_access_token, jwt_required, ge
 from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date
+
+from logs import create_log, create_log_from_app
+
 from dotenv import load_dotenv
 from os import getenv
 # we dont need the time of the date, we just need YYYY-MM-DD version
@@ -275,6 +278,10 @@ def log():
         target_HR = data['target_HR']
         prescription = data['prescription']
         other_comments = data['other_comments']
+    patient_id = get_jwt_identity(
+    ) if claims['role'] != 'admin' else data['patient_id']
+    data['patient_id'] = patient_id
+    if request.method == 'POST':  # creating new log
         created_on_app = data['created_on_app']
 
         logs_STATUS = get_logs_status(logs_startdate)
@@ -310,6 +317,12 @@ def log():
         cursor.close()
 
         return jsonify({"id": log_id}), 201
+        succeeded, log_id_or_err = create_log_from_app(
+            data, mydb) if created_on_app else create_log(data, mydb)
+        if succeeded:
+            return jsonify({"id": log_id_or_err}), 201
+        else:
+            return jsonify({"msg": f"An error occurred: {str(log_id_or_err)}"}), 500
 
     elif request.method == 'DELETE':
         log_id = data['logs_ID']

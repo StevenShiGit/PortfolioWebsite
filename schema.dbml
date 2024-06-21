@@ -44,7 +44,7 @@ Table logs{
   target_HR VARCHAR(255)
   prescription VARCHAR(255)
   other_comments MEDIUMTEXT
-  created_on_app BOOLEAN
+  created_on_app BOOLEAN [NOT NULL, DEFAULT: FALSE]
 }
 
 Table exc_logs {

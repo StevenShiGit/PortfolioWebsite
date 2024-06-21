@@ -10,7 +10,7 @@ CREATE TABLE `patients` (
   `first_name` VARCHAR(50) NOT NULL,
   `last_name` VARCHAR(50) NOT NULL,
   `birth_date` DATE NOT NULL,
-  `gender` ENUM(Male,Female,Other) NOT NULL,
+  `gender` ENUM('Male','Female','Other') NOT NULL,
   `healthcard_number` VARCHAR(20) NOT NULL,
   `phone_number` VARCHAR(15) NOT NULL,
   `email_address` VARCHAR(100) NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE `logs` (
   `logs_ID` INT PRIMARY KEY AUTO_INCREMENT,
   `logs_STATUS` VARCHAR(255) NOT NULL,
   `logs_NAME` VARCHAR(255) NOT NULL,
-  `admin_id` INT NOT NULL,
+  `admin_id` INT,
   `patient_id` INT NOT NULL,
   `logs_startdate` DATE NOT NULL DEFAULT (CURRENT_TIMESTAMP),
   `logs_enddate` DATE NOT NULL,
@@ -38,13 +38,13 @@ CREATE TABLE `logs` (
   `target_HR` VARCHAR(255),
   `prescription` VARCHAR(255),
   `other_comments` MEDIUMTEXT,
-  `created_on_app` BOOLEAN
+  `created_on_app` BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE `exc_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
-  `admin_id` INT NOT NULL,
+  `admin_id` INT,
   `patient_id` INT NOT NULL,
   `day_number_entry` INT NOT NULL,
   `exc_date` DATE,
@@ -68,7 +68,7 @@ CREATE TABLE `exc_logs` (
 CREATE TABLE `training_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
-  `admin_id` INT NOT NULL,
+  `admin_id` INT,
   `patient_id` INT NOT NULL,
   `day_number_entry` INT NOT NULL,
   `date_entry` DATE,
@@ -101,7 +101,7 @@ CREATE TABLE `training_logs` (
 CREATE TABLE `exc_training_reflection_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
-  `admin_id` INT NOT NULL,
+  `admin_id` INT,
   `patient_id` INT NOT NULL,
   `check_sunday` BOOLEAN,
   `check_monday` BOOLEAN,
@@ -135,16 +135,15 @@ ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`admin_id`) REFERENC
 ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
 """
 
-# connection = mysql.connector.connect(
-#     host='localhost',
-#     user='root',
-#     password=getenv("MYSQL_PWD"), # or some other password
-#     database='sampledb'
-# )
+connection = mysql.connector.connect(
+    host='localhost',
+    user='root',
+    password=getenv("MYSQL_PWD"), # or some other password
+)
 
 # first create the database
-# cursor = connection.cursor()
-# cursor.execute("CREATE DATABASE sampledb")
+cursor = connection.cursor()
+cursor.execute("CREATE DATABASE sampledb")
 
 # then connect into the database
 connection = mysql.connector.connect(
@@ -160,8 +159,12 @@ cursor = connection.cursor()
 for result in cursor.execute(dev_db_setup_queries, multi=True):
     if result.with_rows:
         print(result.fetchall())
-# cursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
-# cursor.commit()
 
 cursor.close()
+
+cursor = connection.cursor()
+cursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+connection.commit()
+cursor.close()
+
 connection.close()
