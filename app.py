@@ -5,7 +5,7 @@ from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date
 
-from logs import create_log, create_log_from_app
+from logs import create_log
 
 from dotenv import load_dotenv
 from os import getenv
@@ -269,56 +269,11 @@ def get_end_date(logs_startdate, daysperweek):
 def log():
     claims = get_jwt()
     data = request.get_json()
-    if request.method == 'POST':  # creating new log
-        patient_id = get_jwt_identity(
-        ) if claims['role'] != 'admin' else data['patient_id']
-        logs_NAME = data['logs_NAME']
-        logs_startdate = data['logs_startdate']
-        daysperweek = data['daysperweek']
-        target_HR = data['target_HR']
-        prescription = data['prescription']
-        other_comments = data['other_comments']
     patient_id = get_jwt_identity(
     ) if claims['role'] != 'admin' else data['patient_id']
     data['patient_id'] = patient_id
-    if request.method == 'POST':  # creating new log
-        created_on_app = data['created_on_app']
-
-        logs_STATUS = get_logs_status(logs_startdate)
-        logs_enddate = get_end_date(logs_startdate, daysperweek)
-
-        log_query = "INSERT INTO logs (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, target_HR, prescription, other_comments, created_on_app) VALUES (%s, %s ,%s, %s, %s, %s, %s, %s, %s, %s);"
-        log_params = (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate,
-                      daysperweek, target_HR, prescription, other_comments, created_on_app)
-
-        log_cursor = mydb.cursor()
-        log_id = 0
-
-        try:
-            log_cursor.execute(log_query, log_params)
-            mydb.commit()
-
-            if 'admin_username' in data.keys() and len(data['admin_username']) > 0:
-                admin_id = get_id_from_username(data['admin_username'])
-                log_cursor.execute(
-                    "INSERT INTO logs (admin_id) VALUES (%s);", (admin_id,))
-                mydb.commit()
-
-            log_id = log_cursor.lastrowid
-            print('log_id: ', log_id)
-            log_cursor.close()
-        except Exception as e:
-            print(str(e))
-            return jsonify({"msg": f"An error occurred: {str(e)}"}), 500
-
-        cursor = mydb.cursor()
-        cursor.execute("SELECT * FROM logs WHERE logs_ID = %s", (log_id,))
-        print(cursor.fetchall())
-        cursor.close()
-
-        return jsonify({"id": log_id}), 201
-        succeeded, log_id_or_err = create_log_from_app(
-            data, mydb) if created_on_app else create_log(data, mydb)
+    if request.method == 'POST': # creating new log
+        succeeded, log_id_or_err = create_log(mydb, data)
         if succeeded:
             return jsonify({"id": log_id_or_err}), 201
         else:

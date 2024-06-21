@@ -19,33 +19,38 @@ def get_logs_status(logs_startdate):
     
 
 def get_end_date(logs_startdate, daysperweek):
+    daysperweek -= 1 # include current date
     end_date = date.fromisoformat(logs_startdate) + timedelta(days=daysperweek)
     return end_date.isoformat()
 
 
-def create_log_from_app(data):
+def get_log_id_for_app(db, patient_id):
     # check for existing valid log
-    today = date.today()
+    current_date = date.today().isoformat()
+    success, res = get_logs(db, f"patient_id = {patient_id} AND created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+    if len(res) > 0:
+        log_id_index = 0
+        log_id = res[-1][log_id_index] # get latest result
+        return log_id
     
-    # enter this exercise log using existing valid log id
+    # otherwise create new log
+    data = {
+        "patient_id": patient_id,
+        "logs_startdate": current_date,
+        "daysperweek": 7,
+        "other_comments": "Made on app",
+        "created_on_app": True
+    }
     
-    # otherwise
-    logs_NAME = data['logs_NAME']
-    logs_startdate = data['logs_startdate']
-    daysperweek = data['daysperweek']
-    target_HR = data['target_HR']
-    prescription = data['prescription']
-    other_comments = data['other_comments']
-    logs_STATUS = get_logs_status(logs_startdate)
-    logs_enddate = get_end_date(logs_startdate, daysperweek)
-    
-    log_query = "INSERT INTO logs (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, target_HR, prescription, other_comments, created_on_app) VALUES (%s, %s ,%s, %s, %s, %s, %s, %s, %s, %s);"
-    log_params = (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, target_HR, prescription, other_comments, created_on_app)
-    
-    log_id = 0
+    success, log_id_or_err = create_log(db, data)
+    if success:
+        return log_id_or_err
+    else:
+        print(f"Something went wrong: {log_id_or_err}")
+        return None
 
 
-def create_log(data, db):
+def create_log(db, data):
     patient_id = data['patient_id']
     logs_startdate = data['logs_startdate']
     logs_NAME = data.get('logs_NAME', 'Log starting on ' + logs_startdate) # default to 'Log starting on [MM-DD-YYYY]'
@@ -55,7 +60,7 @@ def create_log(data, db):
     other_comments = data.get('other_comments', None)
     logs_STATUS = get_logs_status(logs_startdate)
     logs_enddate = get_end_date(logs_startdate, daysperweek)
-    created_on_app = False
+    created_on_app = data.get('created_on_app', False) # default to False if not provided
     
     optional_params = [x for x in [target_HR, prescription, other_comments] if x != None]
     optional_params_count = len(optional_params)
@@ -95,7 +100,7 @@ def create_log(data, db):
                 db.rollback()
                 return False, e
     
-    succeeded, log_or_err = get_log(log_id, db)
+    succeeded, log_or_err = get_log_by_id(db, log_id)
     if succeeded:
         print('CREATED LOG:', log_or_err)
         return True, log_id
@@ -104,25 +109,30 @@ def create_log(data, db):
         return False, log_or_err
 
 
-def get_log(log_id, db, where=None):
+def get_logs(db, where="1=1"):
     data = []
-    query = "SELECT * FROM logs WHERE logs_ID = %s"
-    if where:
-        query += " AND" + where + ";"
+    query = f"SELECT * FROM logs WHERE {where};"
     try:
         cursor = db.cursor()
-        cursor.execute(query, (log_id,))
+        cursor.execute(query)
         data = cursor.fetchall()
         cursor.close()
     except mysql.connector.Error as e:
         return False, e
     return True, data        
 
+
+def get_log_by_id(db, log_id):
+    return get_logs(db, where=f"logs_id = {log_id}")
+
+
 def create_exercise_log(log_id, db):
     pass
 
+
 def create_training_log(log_id, db):
     pass
+
 
 def create_reflection_log(log_id, db):
     pass
