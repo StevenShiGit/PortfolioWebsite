@@ -5,7 +5,7 @@ from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date
 
-from logs import create_log
+from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient
 
 from dotenv import load_dotenv
 from os import getenv
@@ -174,8 +174,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -228,66 +227,91 @@ def admin_dashboard():
     return jsonify({"msg": "User not found"}), 404
 
 
-"""
-Log actions:
-
-Create (POST)
-- assume user provides valid input
-- store parsed data in logs table, return logs_ID
-
-Read (GET)
-Delete (DELETE)
-
-"""
-
-
-def get_id_from_username(username):
-    admin_cursor = mydb.cursor()
-    admin_cursor.execute(
-        "SELECT id FROM admin WHERE username = %s", (username,))
-    admin_id = admin_cursor.fetchone()
-    admin_cursor.close()
-    return admin_id if admin_id else None
-
-
-def get_logs_status(logs_startdate):
-    status = 'Inaccessible'
-    curr_date = date.today()
-    start_date = date.fromisoformat(logs_startdate)
-    if curr_date > start_date:
-        status = 'Accessible'
-    return status
-
-
-def get_end_date(logs_startdate, daysperweek):
-    end_date = date.fromisoformat(logs_startdate) + timedelta(days=daysperweek)
-    return end_date.isoformat()
-
-
 @app.route('/log', methods=['POST', 'GET', 'DELETE'])
 @jwt_required()
 def log():
     claims = get_jwt()
+    if request.method == "GET":
+        log_id = request.args.get('log_id')
+        patient_id = get_jwt_identity() if claims['role'] != 'admin' else request.args.get('patient_id')
+        
+        if not log_id:
+            return jsonify({"msg": "Missing log_id"}), 400
+        if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+        
+        print(f"Received ids: {log_id, patient_id}") # DELETE THIS
+        
+        success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
+        
+        if not success:
+            return jsonify({"msg": "An error occurred while getting log"}), 500
+        if not log_or_err:
+            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
+        
+        return jsonify({"data": log_or_err}), 200
+    
     data = request.get_json()
     patient_id = get_jwt_identity(
-    ) if claims['role'] != 'admin' else data['patient_id']
+    ) if claims['role'] != 'admin' else data['patient_id'] if 'patient_id' in data.keys() else None
+    if not patient_id: return jsonify({"msg": "Missing patient_id"}), 400
     data['patient_id'] = patient_id
+    
     if request.method == 'POST': # creating new log
         succeeded, log_id_or_err = create_log(mydb, data)
-        if succeeded:
-            return jsonify({"id": log_id_or_err}), 201
-        else:
-            return jsonify({"msg": f"An error occurred: {str(log_id_or_err)}"}), 500
+        if not succeeded:
+            return jsonify({"msg": "An error occurred while creating log"}), 500
 
-    elif request.method == 'DELETE':
-        log_id = data['logs_ID']
-        log_cursor = mydb.cursor()
-        log_cursor.execute("DELETE FROM logs WHERE logs_ID = %s;", (log_id))
-        mydb.commit()
-        pass
-    elif request.method == 'GET':
-        pass
+        return jsonify({"id": log_id_or_err}), 201
 
+    if request.method == 'DELETE':
+        log_id = data.get('log_id', None)
+        if not log_id:
+            return jsonify({"msg": "Missing log_id"}), 400
+        
+        success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
+        if not success:
+            return jsonify({"msg": "An error occurred while deleting log"}), 500
+        
+        if not log_or_err:
+            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
+        
+        success, log_id_or_err = delete_log_by_id(mydb, patient_id, log_id)
+        if not success:
+            return jsonify({"msg": "An error occurred while deleting log"}), 500
+        
+        return jsonify({"msg": f"Successfully deleted log {log_id}"}), 200
+
+
+@app.route('/logs')
+@jwt_required()
+def logs():
+    claims = get_jwt()
+    patient_id = get_jwt_identity(
+    ) if claims['role'] != 'admin' else request.args.get('patient_id')
+    
+    if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+    
+    success, logs_or_err = get_logs_by_patient(mydb, patient_id)
+    if not success:
+        return jsonify({"msg": "An error occurred while getting logs"}), 500
+    
+    return jsonify({"data": logs_or_err}), 200
+    
 
 if __name__ == '__main__':
     app.run(debug=True)
+
+
+# @app.route('/exc_log', methods=["POST"])
+# @jwt_required()
+# def exc_log():
+#     data = request.get_json()
+#     from_app = data["app"]
+    
+#     log_id = 0
+#     if from_app:
+#         log_id = get_log_id_for_app(db, patient_id)
+    
+    

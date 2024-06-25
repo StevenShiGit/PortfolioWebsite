@@ -1,12 +1,22 @@
 from datetime import timedelta, date
 import mysql.connector
 
-def get_id_from_username(username, db):
+def get_admin_id_from_username(db, username):
     admin_cursor = db.cursor()
-    admin_cursor.execute("SELECT id FROM admin WHERE username = %s", (username,))
-    admin_id = admin_cursor.fetchone()[0]
-    admin_cursor.close()
-    return admin_id if admin_id else None
+    row = ()
+    try:
+        admin_cursor.execute("SELECT id FROM admin WHERE username = %s", (username,))
+        row = admin_cursor.fetchone()
+    except mysql.connector.Error as e:
+        print(f"Something went wrong: {e}")
+        return None
+    finally:
+        admin_cursor.close()
+    
+    admin_id_index = 0
+    if row:
+        return row[admin_id_index]
+    else: return None
 
 
 def get_logs_status(logs_startdate):
@@ -27,7 +37,7 @@ def get_end_date(logs_startdate, daysperweek):
 def get_log_id_for_app(db, patient_id):
     # check for existing valid log
     current_date = date.today().isoformat()
-    success, res = get_logs(db, f"patient_id = {patient_id} AND created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+    success, res = get_logs_by_patient(db, patient_id, "created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
     if len(res) > 0:
         log_id_index = 0
         log_id = res[-1][log_id_index] # get latest result
@@ -43,11 +53,7 @@ def get_log_id_for_app(db, patient_id):
     }
     
     success, log_id_or_err = create_log(db, data)
-    if success:
-        return log_id_or_err
-    else:
-        print(f"Something went wrong: {log_id_or_err}")
-        return None
+    return success, log_id_or_err
 
 
 def create_log(db, data):
@@ -78,7 +84,6 @@ def create_log(db, data):
         log_cursor.execute(log_query, log_params)
         db.commit()
         log_id = log_cursor.lastrowid
-        log_cursor.close()
     except mysql.connector.Error as e:
         print(f"Something went wrong: {e}")
         db.rollback()
@@ -87,20 +92,21 @@ def create_log(db, data):
         log_cursor.close()
     
     if 'admin_username' in data.keys() and len(data['admin_username']) > 0:
-        admin_id = get_id_from_username(data['admin_username'], db)
+        admin_id = get_admin_id_from_username(db, data['admin_username'])
         if admin_id:
+            admin_cursor = db.cursor()
             try:
-                admin_cursor = db.cursor()
                 admin_cursor.execute("START TRANSACTION")
                 admin_cursor.execute("UPDATE logs SET admin_id = %s WHERE logs_ID = %s;", (admin_id, log_id))
                 db.commit()
-                admin_cursor.close()
             except mysql.connector.Error as e:
                 print(f"Something went wrong: {e}")
                 db.rollback()
                 return False, e
+            finally:
+                admin_cursor.close()
     
-    succeeded, log_or_err = get_log_by_id(db, log_id)
+    succeeded, log_or_err = get_log_by_id(db, patient_id, log_id)
     if succeeded:
         print('CREATED LOG:', log_or_err)
         return True, log_id
@@ -109,12 +115,12 @@ def create_log(db, data):
         return False, log_or_err
 
 
-def get_logs(db, where="1=1"):
+def get_logs_by_patient(db, patient_id, where="1=1"):
     data = []
-    query = f"SELECT * FROM logs WHERE {where};"
+    query = "SELECT * FROM logs WHERE patient_id = %s and " + where + ";"
     try:
         cursor = db.cursor()
-        cursor.execute(query)
+        cursor.execute(query, (patient_id,))
         data = cursor.fetchall()
         cursor.close()
     except mysql.connector.Error as e:
@@ -122,17 +128,38 @@ def get_logs(db, where="1=1"):
     return True, data        
 
 
-def get_log_by_id(db, log_id):
-    return get_logs(db, where=f"logs_id = {log_id}")
+def get_log_by_id(db, patient_id, log_id):
+    succeeded, logs_or_err = get_logs_by_patient(db, patient_id, where=f"logs_id = {log_id}")
+    if succeeded:
+        return True, logs_or_err[0] if len(logs_or_err) > 0 else None
+    else:
+        return False, logs_or_err
 
+def delete_log_by_id(db, patient_id, log_id):
+    log_cursor = db.cursor()
+    try:
+        log_cursor.execute("START TRANSACTION")
+        log_cursor.execute("DELETE FROM logs WHERE patient_id = %s AND logs_ID = %s;", (patient_id, log_id,))
+        db.commit()
+        return True, log_id
+    except mysql.connector.Error as e:
+        print(f"Delete log by id failed: {e}")
+        db.rollback()
+        return False, e
+    finally:
+        log_cursor.close()
 
-def create_exercise_log(log_id, db):
+def delete_exercise_log(db, patient_id, log_id):
+    cursor = db.cursor()
+    cursor.execute("SELECT * FROM ")
+
+def create_exercise_log(db, patient_id, log_id):
     pass
 
 
-def create_training_log(log_id, db):
+def create_training_log(db, patient_id, log_id):
     pass
 
 
-def create_reflection_log(log_id, db):
+def create_reflection_log(db, patient_id, log_id):
     pass
