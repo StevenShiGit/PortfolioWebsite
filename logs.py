@@ -1,22 +1,24 @@
 from datetime import timedelta, date
 import mysql.connector
 
+
 def get_admin_id_from_username(db, username):
-    admin_cursor = db.cursor()
+    admin_cursor = db.cursor(dictionary=True)
     row = ()
     try:
-        admin_cursor.execute("SELECT id FROM admin WHERE username = %s", (username,))
+        admin_cursor.execute(
+            "SELECT id FROM admin WHERE username = %s", (username,))
         row = admin_cursor.fetchone()
     except mysql.connector.Error as e:
         print(f"Something went wrong: {e}")
         return None
     finally:
         admin_cursor.close()
-    
-    admin_id_index = 0
+
     if row:
-        return row[admin_id_index]
-    else: return None
+        return row['id']
+    else:
+        return None
 
 
 def get_logs_status(logs_startdate):
@@ -26,10 +28,10 @@ def get_logs_status(logs_startdate):
     if curr_date >= start_date:
         status = 'Accessible'
     return status
-    
+
 
 def get_end_date(logs_startdate, daysperweek):
-    daysperweek -= 1 # include current date
+    daysperweek -= 1  # include current date
     end_date = date.fromisoformat(logs_startdate) + timedelta(days=daysperweek)
     return end_date.isoformat()
 
@@ -37,12 +39,12 @@ def get_end_date(logs_startdate, daysperweek):
 def get_log_id_for_app(db, patient_id):
     # check for existing valid log
     current_date = date.today().isoformat()
-    success, res = get_logs_by_patient(db, patient_id, "created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+    success, res = get_logs_by_patient(
+        db, patient_id, "created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
     if len(res) > 0:
-        log_id_index = 0
-        log_id = res[-1][log_id_index] # get latest result
+        log_id = res['logs_ID']  # get latest result
         return log_id
-    
+
     # otherwise create new log
     data = {
         "patient_id": patient_id,
@@ -51,7 +53,7 @@ def get_log_id_for_app(db, patient_id):
         "other_comments": "Made on app",
         "created_on_app": True
     }
-    
+
     success, log_id_or_err = create_log(db, data)
     return success, log_id_or_err
 
@@ -59,26 +61,30 @@ def get_log_id_for_app(db, patient_id):
 def create_log(db, data):
     patient_id = data['patient_id']
     logs_startdate = data['logs_startdate']
-    logs_NAME = data.get('logs_NAME', 'Log starting on ' + logs_startdate) # default to 'Log starting on [MM-DD-YYYY]'
+    # default to 'Log starting on [MM-DD-YYYY]'
+    logs_NAME = data.get('logs_NAME', 'Log starting on ' + logs_startdate)
     daysperweek = data['daysperweek']
-    target_HR = data.get('target_HR', None) # default to None if not provided
+    target_HR = data.get('target_HR', None)  # default to None if not provided
     prescription = data.get('prescription', None)
     other_comments = data.get('other_comments', None)
     logs_STATUS = get_logs_status(logs_startdate)
     logs_enddate = get_end_date(logs_startdate, daysperweek)
-    created_on_app = data.get('created_on_app', False) # default to False if not provided
-    
-    optional_params = [x for x in [target_HR, prescription, other_comments] if x != None]
+    # default to False if not provided
+    created_on_app = data.get('created_on_app', False)
+
+    optional_params = [x for x in [target_HR,
+                                   prescription, other_comments] if x != None]
     optional_params_count = len(optional_params)
-    
-    log_query = ("INSERT INTO logs (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, created_on_app" + 
-        (target_HR and ", target_HR" or "") + (prescription and ", prescription" or "") + (other_comments and ", other_comments" or "") + 
-        ") VALUES (%s, %s, %s, %s, %s, %s, %s" + ", %s"*optional_params_count + ");")
-    log_params = tuple([logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, created_on_app] + optional_params)
-    
+
+    log_query = ("INSERT INTO logs (logs_STATUS, logs_NAME, patient_id, logs_startdate, logs_enddate, daysperweek, created_on_app" +
+                 (target_HR and ", target_HR" or "") + (prescription and ", prescription" or "") + (other_comments and ", other_comments" or "") +
+                 ") VALUES (%s, %s, %s, %s, %s, %s, %s" + ", %s"*optional_params_count + ");")
+    log_params = tuple([logs_STATUS, logs_NAME, patient_id, logs_startdate,
+                       logs_enddate, daysperweek, created_on_app] + optional_params)
+
     log_id = 0
     log_cursor = db.cursor()
-    
+
     try:
         log_cursor.execute("START TRANSACTION")
         log_cursor.execute(log_query, log_params)
@@ -90,14 +96,15 @@ def create_log(db, data):
         return False, e
     finally:
         log_cursor.close()
-    
+
     if 'admin_username' in data.keys() and len(data['admin_username']) > 0:
         admin_id = get_admin_id_from_username(db, data['admin_username'])
         if admin_id:
             admin_cursor = db.cursor()
             try:
                 admin_cursor.execute("START TRANSACTION")
-                admin_cursor.execute("UPDATE logs SET admin_id = %s WHERE logs_ID = %s;", (admin_id, log_id))
+                admin_cursor.execute(
+                    "UPDATE logs SET admin_id = %s WHERE logs_ID = %s;", (admin_id, log_id))
                 db.commit()
             except mysql.connector.Error as e:
                 print(f"Something went wrong: {e}")
@@ -105,7 +112,7 @@ def create_log(db, data):
                 return False, e
             finally:
                 admin_cursor.close()
-    
+
     succeeded, log_or_err = get_log_by_id(db, patient_id, log_id)
     if succeeded:
         print('CREATED LOG:', log_or_err)
@@ -119,27 +126,31 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
     data = []
     query = "SELECT * FROM logs WHERE patient_id = %s and " + where + ";"
     try:
-        cursor = db.cursor()
+        cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id,))
         data = cursor.fetchall()
+        print(data)
         cursor.close()
     except mysql.connector.Error as e:
         return False, e
-    return True, data        
+    return True, data
 
 
 def get_log_by_id(db, patient_id, log_id):
-    succeeded, logs_or_err = get_logs_by_patient(db, patient_id, where=f"logs_id = {log_id}")
+    succeeded, logs_or_err = get_logs_by_patient(
+        db, patient_id, where=f"logs_id = {log_id}")
     if succeeded:
         return True, logs_or_err[0] if len(logs_or_err) > 0 else None
     else:
         return False, logs_or_err
 
+
 def delete_log_by_id(db, patient_id, log_id):
     log_cursor = db.cursor()
     try:
         log_cursor.execute("START TRANSACTION")
-        log_cursor.execute("DELETE FROM logs WHERE patient_id = %s AND logs_ID = %s;", (patient_id, log_id,))
+        log_cursor.execute(
+            "DELETE FROM logs WHERE patient_id = %s AND logs_ID = %s;", (patient_id, log_id,))
         db.commit()
         return True, log_id
     except mysql.connector.Error as e:
@@ -149,9 +160,11 @@ def delete_log_by_id(db, patient_id, log_id):
     finally:
         log_cursor.close()
 
+
 def delete_exercise_log(db, patient_id, log_id):
     cursor = db.cursor()
     cursor.execute("SELECT * FROM ")
+
 
 def create_exercise_log(db, patient_id, log_id):
     pass

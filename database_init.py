@@ -138,7 +138,7 @@ ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERE
 connection = mysql.connector.connect(
     host='localhost',
     user='root',
-    password=getenv("MYSQL_PWD"), # or some other password
+    password=getenv("MYSQL_PWD"),  # or some other password
 )
 
 # first create the database
@@ -149,7 +149,7 @@ cursor.execute("CREATE DATABASE sampledb")
 connection = mysql.connector.connect(
     host='localhost',
     user='root',
-    password=getenv("MYSQL_PWD"), # or some other password
+    password=getenv("MYSQL_PWD"),  # or some other password
     database='sampledb'
 )
 
@@ -163,7 +163,8 @@ for result in cursor.execute(dev_db_setup_queries, multi=True):
 cursor.close()
 
 cursor = connection.cursor()
-cursor.execute("INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+cursor.execute(
+    "INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
 connection.commit()
 cursor.close()
 

@@ -174,7 +174,8 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {
+                        set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -233,31 +234,33 @@ def log():
     claims = get_jwt()
     if request.method == "GET":
         log_id = request.args.get('log_id')
-        patient_id = get_jwt_identity() if claims['role'] != 'admin' else request.args.get('patient_id')
-        
+        patient_id = get_jwt_identity(
+        ) if claims['role'] != 'admin' else request.args.get('patient_id')
+
         if not log_id:
             return jsonify({"msg": "Missing log_id"}), 400
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
-        
-        print(f"Received ids: {log_id, patient_id}") # DELETE THIS
-        
+
+        print(f"Received ids: {log_id, patient_id}")  # DELETE THIS
+
         success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
-        
+
         if not success:
             return jsonify({"msg": "An error occurred while getting log"}), 500
         if not log_or_err:
             return jsonify({"msg": f"Log with id {log_id} not found"}), 404
-        
+
         return jsonify({"data": log_or_err}), 200
-    
+
     data = request.get_json()
     patient_id = get_jwt_identity(
     ) if claims['role'] != 'admin' else data['patient_id'] if 'patient_id' in data.keys() else None
-    if not patient_id: return jsonify({"msg": "Missing patient_id"}), 400
+    if not patient_id:
+        return jsonify({"msg": "Missing patient_id"}), 400
     data['patient_id'] = patient_id
-    
-    if request.method == 'POST': # creating new log
+
+    if request.method == 'POST':  # creating new log
         succeeded, log_id_or_err = create_log(mydb, data)
         if not succeeded:
             return jsonify({"msg": "An error occurred while creating log"}), 500
@@ -268,18 +271,18 @@ def log():
         log_id = data.get('log_id', None)
         if not log_id:
             return jsonify({"msg": "Missing log_id"}), 400
-        
+
         success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
         if not success:
             return jsonify({"msg": "An error occurred while deleting log"}), 500
-        
+
         if not log_or_err:
             return jsonify({"msg": f"Log with id {log_id} not found"}), 404
-        
+
         success, log_id_or_err = delete_log_by_id(mydb, patient_id, log_id)
         if not success:
             return jsonify({"msg": "An error occurred while deleting log"}), 500
-        
+
         return jsonify({"msg": f"Successfully deleted log {log_id}"}), 200
 
 
@@ -289,16 +292,16 @@ def logs():
     claims = get_jwt()
     patient_id = get_jwt_identity(
     ) if claims['role'] != 'admin' else request.args.get('patient_id')
-    
+
     if not patient_id:
-            return jsonify({"msg": "Missing patient_id"}), 400
-    
+        return jsonify({"msg": "Missing patient_id"}), 400
+
     success, logs_or_err = get_logs_by_patient(mydb, patient_id)
     if not success:
         return jsonify({"msg": "An error occurred while getting logs"}), 500
-    
+
     return jsonify({"data": logs_or_err}), 200
-    
+
 
 if __name__ == '__main__':
     app.run(debug=True)
@@ -309,9 +312,7 @@ if __name__ == '__main__':
 # def exc_log():
 #     data = request.get_json()
 #     from_app = data["app"]
-    
+
 #     log_id = 0
 #     if from_app:
 #         log_id = get_log_id_for_app(db, patient_id)
-    
-    
