@@ -2,34 +2,13 @@ import mysql.connector
 import datetime
 
 
-def get_exc_info_day(email, patient_id, date):
+def get_exc_info_day(patient_id, date):
     conn = mysql.connector.connect(
         host='localhost',
         user='root',
         password='admin1234',
         database='sampledb'
     )
-    # cursor = conn.cursor()
-    # sql = "SELECT username FROM users WHERE email = %s"
-    # values = [email]
-    # cursor.execute(sql, values)
-    # results = cursor.fetchall()
-    # cursor.close()
-    # results = '1'
-    # if len(results) >= 1:
-    #     # username = results[0][0]
-    #     cursor = conn.cursor()
-    #     sql = """SELECT exc_type, exc_resting_hr, exc_active_hr, 
-    #              exc_resting_bp, exc_active_bp, exc_distance 
-    #              FROM exc_logs 
-    #              WHERE patient_id = 'patient_id' AND exc_date = 'date'"""
-    #     values = [date]
-    #     cursor.execute(sql, values)
-    #     results = cursor.fetchall()
-    #     cursor.close()
-    #     conn.close()
-    #     return results
-    
 
     cursor = conn.cursor()
     sql = """
@@ -52,12 +31,7 @@ def get_exc_info_week(log_id, patient_id):
         password='admin1234',
         database='sampledb'
     )
-    # cursor = conn.cursor()
-    # sql = "SELECT username FROM users WHERE email = %s"
-    # values = [email]
-    # cursor.execute(sql, values)
-    # results = cursor.fetchall()
-    # cursor.close()
+
     cursor = conn.cursor()
     sql = """
     SELECT exc_type, exc_resting_hr, exc_active_hr, 
@@ -103,27 +77,16 @@ def get_exc_info_week(log_id, patient_id):
                 avg_active_bp,
                 total_distance
             ])
-    return results
+    return round(results,2)
 
 def submit_exc_info(data, log_id, patient_id, day_number_entry, date):
     conn = mysql.connector.connect(
-        # host='localhost',
-        # user='orhc-app',
-        # password='orhc',
-        # database='oscar'
 
         host='localhost',
         user='root',
         password='admin1234',
         database='sampledb'
     )
-    # cursor = conn.cursor()
-    # sql = "SELECT username FROM users WHERE email = %s"
-    # values = [data["email"]]
-    # cursor.execute(sql, values)
-    # results = cursor.fetchall()
-    # username = results[0][0]
-    # cursor.close()
 
     cursor = conn.cursor()
     sql = "INSERT INTO exc_logs (log_id, patient_id, day_number_entry, exc_date, exc_type, exc_resting_hr, exc_active_hr, exc_resting_bp, exc_active_bp, exc_distance) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
