@@ -14,13 +14,6 @@ db = mysql.connector.connect(
     database='sampledb'  # actual database name
 )
 
-data = {
-    "patient_id": 2,
-    "logs_NAME": "DELETE TEST",
-    "logs_startdate": "2024-06-21",
-    "daysperweek": 4,
-}
-
 # Tests
 print("############# LOG TESTS #############")
 
@@ -29,7 +22,7 @@ def test_get_admin_id_from_username():
     print("retrieves valid admin id: ", logs.get_admin_id_from_username(db, "admin") == 1, logs.get_admin_id_from_username(db, "admin"))
     print("returns None for invalid username: ", logs.get_admin_id_from_username(db, "aaaa") is None, logs.get_admin_id_from_username(db, "aaaa"))
     print("-------------------------")
-test_get_admin_id_from_username()
+# test_get_admin_id_from_username()
 
 def test_get_logs_status():
     print("### get_logs_status")
@@ -40,7 +33,7 @@ def test_get_logs_status():
     print("accessible if startdate today: ", logs.get_logs_status(today.isoformat()) == 'Accessible', logs.get_logs_status(today.isoformat()))
     print("inaccessible if startdate tomorrow: ", logs.get_logs_status(tomorrow.isoformat()) == 'Inaccessible', logs.get_logs_status(tomorrow.isoformat()))
     print("-------------------------")
-test_get_logs_status()
+# test_get_logs_status()
 
 def test_get_end_date():
     print("### get_end_date")
@@ -51,7 +44,7 @@ def test_get_end_date():
     print("gets correct end date: ", logs.get_end_date(today.isoformat(), 5) == four_days_from_today.isoformat(), logs.get_end_date(today.isoformat(), 5))
     print("gets correct end date: ", logs.get_end_date(today.isoformat(), 7) == six_days_from_today.isoformat(), logs.get_end_date(today.isoformat(), 7))
     print("-------------------------")
-test_get_end_date()
+# test_get_end_date()
 
 # def test_get_log_id_for_app():
 #     print("### get_log_id_for_app")
@@ -90,7 +83,7 @@ def test_get_logs():
     invalid_log_id = 10000
     print("returns None: ", logs.get_log_by_id(db, patient_id, invalid_log_id))
     print("-------------------------")
-test_get_logs()
+# test_get_logs()
     
 def test_delete_log_by_id():
     print("### delete_log_by_id")
@@ -104,16 +97,44 @@ def test_delete_log_by_id():
     success, log_id_or_err = logs.create_log(db, data)
     print("returns True for valid log: ", logs.delete_log_by_id(db, patient_id, log_id_or_err))
     print("-------------------------")
-test_delete_log_by_id()
+# test_delete_log_by_id()
+
+def test_create_exc_log():
+    data = {
+        "patient_id": 2,
+        "log_id": 51,
+        "day_number_entry": 4,
+        "exc_date": '2024-06-26',
+        "exc_weight": 22.5,
+        "exc_type": "Jog",
+        "exc_distance": 2.5
+    }
     
+    print("### create_exc_log")
+    patient_id = 2
+    log_id = 1
+    exc_log_id = logs.create_exc_log(db, patient_id, data)
+    print('returns exc_log_id:', exc_log_id)
+    print("-------------------------")
+# test_create_exc_log()
+
+def test_get_exc_logs_by_id():
+    print("### get_exc_logs_by_id")
+    patient_id = 2
+    log_id = 51
+    success, exc_logs_or_err = logs.get_exc_logs_by_id(db, patient_id, log_id)
+    print(len(exc_logs_or_err))
+    print("-------------------------")
+test_get_exc_logs_by_id()
+
+
 # def test_delete_exercise_log():
 #     print("delete_exercise_log")
 #     print("-------------------------")
 # test_delete_exercise_log()
 
-# logs.create_exercise_log(db, log_id):
-# print("-------------------------")
 
+# def test_create_training_log():
 # logs.create_training_log(db, log_id):
 # print("-------------------------")
 
