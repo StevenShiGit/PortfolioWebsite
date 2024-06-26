@@ -358,11 +358,11 @@ def exc_log():
         if not (patient_id and log_id):
             return jsonify({"msg": f"Missing patient_id or log_id"}), 400
         
-        success, exc_logs_or_err = get_exc_logs_by_id(mydb, patient_id, log_id)
-        if not success:
+        exc_logs = get_exc_logs_by_id(mydb, patient_id, log_id)
+        if not exc_logs:
             return jsonify({"msg": "An error occurred while getting exercise logs"}), 500
         
-        return jsonify({"exc_logs": exc_logs_or_err})
+        return jsonify({"exc_logs": exc_logs})
 
 
 @app.route('/training_log', methods=["POST"])
@@ -414,7 +414,7 @@ def reflection_log():
 
 
 @app.route('/exercise_info_day', methods=['POST'])
-@jwt_required
+@jwt_required()
 def get_daily_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
@@ -425,7 +425,7 @@ def get_daily_exc_info():
     return(results)
 
 @app.route('/exercise_info_week', methods=['POST'])
-@jwt_required
+@jwt_required()
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
@@ -443,7 +443,7 @@ def get_weekly_exc_info():
     # return(test)
 
 @app.route('/submit_exercise_info', methods=['POST'])
-@jwt_required
+@jwt_required()
 def s_exercise_info():
     data = request.json
     patient_id = get_jwt_identity()
