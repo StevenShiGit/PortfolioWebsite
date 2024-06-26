@@ -132,6 +132,7 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
         print(data)
         cursor.close()
     except mysql.connector.Error as e:
+        print(f"Something went wrong: {e}")
         return False, e
     return True, data
 
@@ -161,18 +162,124 @@ def delete_log_by_id(db, patient_id, log_id):
         log_cursor.close()
 
 
-def delete_exercise_log(db, patient_id, log_id):
-    cursor = db.cursor()
-    cursor.execute("SELECT * FROM ")
+def create_exc_log(db, patient_id, data):    
+    exc_log_id = 0
+    
+    columns = data.keys()
+    columns_string = ','.join([column for column in columns])
+    
+    params = tuple(data.values())
+    values_string = ','.join(["%s" for i in range(len(params))])
+    
+    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
+    exc_cursor = db.cursor()
+    try:
+        exc_cursor.execute("START TRANSACTION")
+        exc_cursor.execute(query, params)
+        db.commit()
+        exc_log_id = exc_cursor.lastrowid
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while creating exc log: {e}")
+        return False
+    finally:
+        exc_cursor.close()
+
+    return exc_log_id
+    
+    
+def get_exc_logs_by_id(db, patient_id, log_id):
+    data = []
+    query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s;"
+    try:
+        cursor = db.cursor(dictionary=True)
+        cursor.execute(query, (patient_id, log_id))
+        data = cursor.fetchall()
+        print('get_exc_logs_by_id: ', data)
+        cursor.close()
+    except mysql.connector.Error as e:
+        print(f"Something went wrong while getting exc logs for log {log_id}: {e}")
+        return False
+    return data
 
 
-def create_exercise_log(db, patient_id, log_id):
-    pass
+def create_training_log(db, patient_id, data):
+    training_log_id = 0
+    
+    columns = data.keys()
+    columns_string = ','.join([column for column in columns])
+    
+    params = tuple(data.values())
+    values_string = ','.join(["%s" for i in range(len(params))])
+    
+    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({values_string});"
+    training_cursor = db.cursor()
+    try:
+        training_cursor.execute("START TRANSACTION")
+        training_cursor.execute(query, params)
+        db.commit()
+        training_log_id = training_cursor.lastrowid
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while creating training log: {e}")
+        return False
+    finally:
+        training_cursor.close()
+
+    return training_log_id
 
 
-def create_training_log(db, patient_id, log_id):
-    pass
+def get_training_logs_by_id(db, patient_id, log_id):
+    data = []
+    query = "SELECT * FROM training_logs WHERE patient_id = %s and log_id = %s;"
+    try:
+        cursor = db.cursor(dictionary=True)
+        cursor.execute(query, (patient_id, log_id))
+        data = cursor.fetchall()
+        print('get_training_logs_by_id: ', data)
+        cursor.close()
+    except mysql.connector.Error as e:
+        print(f"Something went wrong while getting training logs for log {log_id}: {e}")
+        return False
+    return data
+    
+
+def create_reflection_log(db, patient_id, data):
+    reflection_log_id = 0
+    
+    columns = data.keys()
+    columns_string = ','.join([column for column in columns])
+    
+    params = tuple(data.values())
+    values_string = ','.join(["%s" for i in range(len(params))])
+    
+    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({values_string});"
+    reflection_cursor = db.cursor()
+    try:
+        reflection_cursor.execute("START TRANSACTION")
+        reflection_cursor.execute(query, params)
+        db.commit()
+        reflection_log_id = reflection_cursor.lastrowid
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while creating reflection log: {e}")
+        return False
+    finally:
+        reflection_cursor.close()
+
+    return reflection_log_id
 
 
-def create_reflection_log(db, patient_id, log_id):
-    pass
+def get_reflection_logs_by_id(db, patient_id, log_id):
+    data = []
+    query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s;"
+    try:
+        cursor = db.cursor(dictionary=True)
+        cursor.execute(query, (patient_id, log_id))
+        data = cursor.fetchall()
+        print('get_reflection_logs_by_id: ', data)
+        cursor.close()
+    except mysql.connector.Error as e:
+        print(f"Something went wrong while getting reflection logs for log {log_id}: {e}")
+        return False
+    return data
