@@ -5,7 +5,9 @@ from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date
 
-from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient
+from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app
+from exercise import get_exc_info_day, get_exc_info_week, submit_exc_info
+
 
 from dotenv import load_dotenv
 from os import getenv
@@ -302,6 +304,46 @@ def logs():
 
     return jsonify({"data": logs_or_err}), 200
 
+
+@app.route('/exercise_info_day', methods=['POST'])
+@jwt_required
+def get_daily_exc_info():
+    patient_id = get_jwt_identity()
+    data = request.json
+    # email = data.get("email")
+    date = data.get("date")
+    results = get_exc_info_day(patient_id, date)
+    print(results)
+    return(results)
+
+@app.route('/exercise_info_week', methods=['POST'])
+@jwt_required
+def get_weekly_exc_info():
+    patient_id = get_jwt_identity()
+    data = request.json
+    # email = data.get("email")
+    log_id = get_log_id_for_app(mydb,patient_id)
+    results = get_exc_info_week(log_id, patient_id)
+    print(results)
+    return(results)
+
+    # test = [
+    # ["Walk", 65, 125, 82, 142, 15],
+    # ["Run", 70, 130, 85, 145, 10],
+    # ["Jog", 67, 127, 83, 143, 12]
+    # ]
+    # return(test)
+
+@app.route('/submit_exercise_info', methods=['POST'])
+@jwt_required
+def s_exercise_info():
+    data = request.json
+    patient_id = get_jwt_identity()
+    date = data.get("exc_date")
+    log_id = get_log_id_for_app(mydb, patient_id)
+    day_number_entry = 1
+    submit_exc_info(data, log_id, patient_id, day_number_entry, date)
+    return "exercise log submitted!"
 
 if __name__ == '__main__':
     app.run(debug=True)
