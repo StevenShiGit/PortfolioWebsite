@@ -125,8 +125,15 @@ def test_get_exc_logs_by_id():
     success, exc_logs_or_err = logs.get_exc_logs_by_id(db, patient_id, log_id)
     print(len(exc_logs_or_err))
     print("-------------------------")
-test_get_exc_logs_by_id()
+# test_get_exc_logs_by_id()
 
+def test_get_day_number_entry_for_app():
+    print("### get_exc_logs_by_id")
+    patient_id = 2
+    log_id = 51
+    print('expect # >= 1: ', logs.get_day_number_entry_for_app(db, patient_id, log_id))
+    print("-------------------------")
+# test_get_day_number_entry_for_app()
 
 # def test_delete_exercise_log():
 #     print("delete_exercise_log")

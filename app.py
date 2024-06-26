@@ -6,11 +6,11 @@ import mysql.connector
 from datetime import timedelta, date
 
 from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app
-from logs import create_exc_log, get_exc_logs_by_id
+from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app
 from logs import create_training_log, get_training_logs_by_id
 from logs import create_reflection_log, get_reflection_logs_by_id
 
-from exercise import get_exc_info_day, get_exc_info_week, submit_exc_info
+from exercise import get_exc_info_day, get_exc_info_week
 
 from dotenv import load_dotenv
 from os import getenv
@@ -335,9 +335,14 @@ def exc_log():
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
         
-        if 'from_app' in data:
-            data['log_id'] = get_log_id_for_app(mydb, patient_id)
-            # data['day_number_entry'] = get_day_number_entry_for_app(mydb, patient_id, log_id)
+        # logic so that app does not need to supply "log_id" or "day_number_entry" as input
+        created_by_app = data.pop('created_by_app', False)
+        if created_by_app:
+            log_id = get_log_id_for_app(mydb, patient_id)
+            data['log_id'] = log_id
+            data['day_number_entry'] = get_day_number_entry_for_app(mydb, patient_id, log_id)
+            print('patient id: ', patient_id)
+            print('log id: ', log_id)
         
         mandatory_fields = ['log_id', 'day_number_entry']
         for field in mandatory_fields:    
@@ -419,7 +424,7 @@ def get_daily_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
     date = data.get("date")
-    results = get_exc_info_day(patient_id, date)
+    results = get_exc_info_day(mydb, patient_id, date)
     print(results)
     return(results)
 
@@ -429,20 +434,9 @@ def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
     log_id = get_log_id_for_app(mydb, patient_id)
-    results = get_exc_info_week(log_id, patient_id)
+    results = get_exc_info_week(mydb, log_id, patient_id)
     print(results)
     return(results)
-
-@app.route('/submit_exercise_info', methods=['POST'])
-@jwt_required()
-def s_exercise_info():
-    data = request.json
-    patient_id = get_jwt_identity()
-    date = data.get("exc_date")
-    log_id = get_log_id_for_app(mydb, patient_id)
-    day_number_entry = 1
-    submit_exc_info(data, log_id, patient_id, day_number_entry, date)
-    return "exercise log submitted!"
 
 if __name__ == '__main__':
     app.run(debug=True)

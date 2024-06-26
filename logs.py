@@ -40,9 +40,9 @@ def get_log_id_for_app(db, patient_id):
     # check for existing valid log
     current_date = date.today().isoformat()
     success, res = get_logs_by_patient(
-        db, patient_id, "created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+        db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
     if len(res) > 0:
-        log_id = res['logs_ID']  # get latest result
+        log_id = res[-1]['logs_ID']  # get latest result
         return log_id
 
     # otherwise create new log
@@ -56,6 +56,22 @@ def get_log_id_for_app(db, patient_id):
 
     success, log_id_or_err = create_log(db, data)
     return success, log_id_or_err
+
+
+def get_day_number_entry_for_app(db, patient_id, log_id):
+    new_day_number = 0
+    query = "SELECT day_number_entry FROM exc_logs WHERE patient_id = %s AND log_id = %s ORDER BY day_number_entry DESC LIMIT 1"
+    params = (patient_id, log_id)
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute(query, params)
+        row = cursor.fetchone()
+        new_day_number = row['day_number_entry'] + 1 if row else 1
+    except mysql.connector.Error as e:
+        print(f"Something went wrong {e}")
+    finally:
+        cursor.close()
+    return new_day_number
 
 
 def create_log(db, data):
@@ -165,6 +181,7 @@ def delete_log_by_id(db, patient_id, log_id):
 def create_exc_log(db, patient_id, data):    
     exc_log_id = 0
     
+    data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
     
@@ -206,6 +223,7 @@ def get_exc_logs_by_id(db, patient_id, log_id):
 def create_training_log(db, patient_id, data):
     training_log_id = 0
     
+    data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
     
@@ -247,6 +265,7 @@ def get_training_logs_by_id(db, patient_id, log_id):
 def create_reflection_log(db, patient_id, data):
     reflection_log_id = 0
     
+    data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
     
