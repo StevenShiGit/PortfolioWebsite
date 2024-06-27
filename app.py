@@ -179,7 +179,8 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {
+                        set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -240,7 +241,7 @@ def log():
         log_id = request.args.get('log_id')
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
-        
+
         # input validation
         if not log_id:
             return jsonify({"msg": "Missing log_id"}), 400
@@ -265,13 +266,13 @@ def log():
         reflection_logs = get_reflection_logs_by_id(mydb, patient_id, log_id)
         if not reflection_logs:
             return jsonify({"msg": "An error occurred while getting reflection logs"}), 500
-        
+
         return jsonify({
-                            "log": log_or_err,
-                            "exc_logs": exc_logs,
-                            "training_logs": training_logs,
-                            "reflection_logs": reflection_logs
-                        }), 200
+            "log": log_or_err,
+            "exc_logs": exc_logs,
+            "training_logs": training_logs,
+            "reflection_logs": reflection_logs
+        }), 200
 
     data = request.get_json()
     patient_id = get_jwt_identity(
@@ -331,42 +332,43 @@ def exc_log():
         data = request.get_json()
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else data.get('patient_id', None)
-        
+
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
-        
+
         # logic so that app does not need to supply "log_id" or "day_number_entry" as input
         created_by_app = data.pop('created_by_app', False)
         if created_by_app:
             log_id = get_log_id_for_app(mydb, patient_id)
             data['log_id'] = log_id
-            data['day_number_entry'] = get_day_number_entry_for_app(mydb, patient_id, log_id)
+            data['day_number_entry'] = get_day_number_entry_for_app(
+                mydb, patient_id, log_id)
             print('patient id: ', patient_id)
             print('log id: ', log_id)
-        
+
         mandatory_fields = ['log_id', 'day_number_entry']
-        for field in mandatory_fields:    
+        for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
-        
+
         exc_log_id = create_exc_log(mydb, patient_id, data)
         if not exc_log_id:
             return jsonify({"msg": "An error occurred while creating exercise log"}), 500
-        
+
         return jsonify({"exc_log_id": exc_log_id}), 201
-    
+
     if request.method == "GET":
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
         log_id = request.args.get('log_id')
-        
+
         if not (patient_id and log_id):
             return jsonify({"msg": f"Missing patient_id or log_id"}), 400
-        
+
         exc_logs = get_exc_logs_by_id(mydb, patient_id, log_id)
         if not exc_logs:
             return jsonify({"msg": "An error occurred while getting exercise logs"}), 500
-        
+
         return jsonify({"exc_logs": exc_logs})
 
 
@@ -378,19 +380,19 @@ def training_log():
         data = request.get_json()
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else data.get('patient_id', None)
-        
+
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
-        
+
         mandatory_fields = ['log_id', 'day_number_entry']
-        for field in mandatory_fields:    
+        for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
-        
+
         training_log_id = create_training_log(mydb, patient_id, data)
         if not training_log_id:
             return jsonify({"msg": "An error occurred while creating training log"}), 500
-        
+
         return jsonify({"training_log_id": training_log_id}), 201
 
 
@@ -402,19 +404,19 @@ def reflection_log():
         data = request.get_json()
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else data.get('patient_id', None)
-        
+
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
-        
+
         mandatory_fields = ['log_id']
-        for field in mandatory_fields:    
+        for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
-        
+
         reflection_log_id = create_reflection_log(mydb, patient_id, data)
         if not reflection_log_id:
             return jsonify({"msg": "An error occurred while creating reflection log"}), 500
-        
+
         return jsonify({"reflection_log_id": reflection_log_id}), 201
 
 
@@ -426,7 +428,8 @@ def get_daily_exc_info():
     date = data.get("date")
     results = get_exc_info_day(mydb, patient_id, date)
     print(results)
-    return(results)
+    return (results)
+
 
 @app.route('/exercise_info_week', methods=['POST'])
 @jwt_required()
@@ -436,7 +439,21 @@ def get_weekly_exc_info():
     log_id = get_log_id_for_app(mydb, patient_id)
     results = get_exc_info_week(mydb, log_id, patient_id)
     print(results)
-    return(results)
+    return (results)
+
+
+@app.route('/food_list', methods=['GET'])
+@jwt_required()
+def get_food_list():
+    # Get the search parameter from the query string
+    search_query = request.args.get('search', '')
+    query = "SELECT food_description FROM food WHERE food_description LIKE %s"
+    # Construct the LIKE pattern to search for similar names
+    like_pattern = f"%{search_query}%"
+    mycursor.execute(query, (like_pattern,))
+    foods = mycursor.fetchall()
+    return jsonify(foods)
+
 
 if __name__ == '__main__':
     app.run(debug=True)
