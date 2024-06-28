@@ -22,7 +22,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=1)
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=2)
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -447,12 +447,22 @@ def get_weekly_exc_info():
 def get_food_list():
     # Get the search parameter from the query string
     search_query = request.args.get('search', '')
-    query = "SELECT food_description FROM food WHERE food_description LIKE %s"
+    query = "SELECT * FROM food WHERE food_description LIKE %s"
     # Construct the LIKE pattern to search for similar names
     like_pattern = f"%{search_query}%"
     mycursor.execute(query, (like_pattern,))
     foods = mycursor.fetchall()
     return jsonify(foods)
+
+
+@app.route('/food_nutrient_info', methods=['GET'])
+@jwt_required()
+def get_food_nutrient_info():
+    food_code = request.args.get('food_code')
+    query = "SELECT * FROM food_nutrient_info WHERE food_code = %s"
+    mycursor.execute(query, (food_code,))
+    nutrient_info = mycursor.fetchone()
+    return jsonify(nutrient_info)
 
 
 if __name__ == '__main__':
