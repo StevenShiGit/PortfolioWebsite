@@ -3,9 +3,10 @@ from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
 
+
 # See "schema.dbml" for instructions on updating this SQL when updating database schema
 dev_db_setup_queries = """
-CREATE TABLE `patients` (
+CREATE TABLE IF NOT EXISTS`patients` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `first_name` VARCHAR(50) NOT NULL,
   `last_name` VARCHAR(50) NOT NULL,
@@ -20,13 +21,13 @@ CREATE TABLE `patients` (
   `biography` TEXT
 );
 
-CREATE TABLE `admin` (
+CREATE TABLE IF NOT EXISTS `admin` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `username` VARCHAR(100) NOT NULL,
   `password` VARCHAR(255) NOT NULL
 );
 
-CREATE TABLE `logs` (
+CREATE TABLE IF NOT EXISTS `logs` (
   `logs_ID` INT PRIMARY KEY AUTO_INCREMENT,
   `logs_STATUS` VARCHAR(255) NOT NULL,
   `logs_NAME` VARCHAR(255) NOT NULL,
@@ -41,7 +42,7 @@ CREATE TABLE `logs` (
   `created_on_app` BOOLEAN NOT NULL DEFAULT FALSE
 );
 
-CREATE TABLE `exc_logs` (
+CREATE TABLE IF NOT EXISTS `exc_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT,
@@ -65,7 +66,7 @@ CREATE TABLE `exc_logs` (
   `final_comments` MEDIUMTEXT
 );
 
-CREATE TABLE `training_logs` (
+CREATE TABLE IF NOT EXISTS `training_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT,
@@ -98,7 +99,7 @@ CREATE TABLE `training_logs` (
   `other_exercise_Name` VARCHAR(255)
 );
 
-CREATE TABLE `exc_training_reflection_logs` (
+CREATE TABLE IF NOT EXISTS `exc_training_reflection_logs` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
   `log_id` INT NOT NULL,
   `admin_id` INT,
@@ -119,20 +120,20 @@ CREATE TABLE `exc_training_reflection_logs` (
   `comments_saturday` VARCHAR(255)
 );
 
-ALTER TABLE `logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
-ALTER TABLE `logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+ALTER TABLE `logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`) ON DELETE CASCADE;
+ALTER TABLE `logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 
-ALTER TABLE `exc_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
-ALTER TABLE `exc_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
-ALTER TABLE `exc_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`) ON DELETE CASCADE;
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`) ON DELETE CASCADE;
+ALTER TABLE `exc_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 
-ALTER TABLE `training_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
-ALTER TABLE `training_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
-ALTER TABLE `training_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`) ON DELETE CASCADE;
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`) ON DELETE CASCADE;
+ALTER TABLE `training_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 
-ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`);
-ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`);
-ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`);
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`log_id`) REFERENCES `logs` (`logs_ID`) ON DELETE CASCADE;
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`) ON DELETE CASCADE;
+ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 """
 
 connection = mysql.connector.connect(
@@ -143,7 +144,7 @@ connection = mysql.connector.connect(
 
 # first create the database
 cursor = connection.cursor()
-cursor.execute("CREATE DATABASE sampledb")
+cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
 
 # then connect into the database
 connection = mysql.connector.connect(
