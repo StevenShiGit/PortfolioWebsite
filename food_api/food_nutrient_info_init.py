@@ -35,42 +35,63 @@ result = merged[['FoodID', 'FoodCode', 'FoodDescription',
 
 result = result.drop('FoodID', axis=1)
 result = result.fillna(0)
+# print(result)
+result['serving_sizes'] = None
+
+measure_name = pd.read_csv("MEASURE NAME.csv", encoding='ISO-8859-1')
+measure_name = measure_name.drop(columns=['MeasureDescriptionF'], axis=1)
+
+conversion_factors = pd.read_csv(
+    "CONVERSION FACTOR.csv", encoding='ISO-8859-1')
+conversion_factors = conversion_factors.drop(
+    columns=['ConvFactorDateOfEntry'], axis=1)
+
+merged_df = pd.merge(conversion_factors, measure_name[[
+                     'MeasureID', 'MeasureDescription']], on='MeasureID', how='left')
+conversion_factors['MeasureID'] = merged_df['MeasureDescription']
+
+for i, row in result.iterrows():
+    food_id = row['FoodCode']
+    serving_sizes = conversion_factors[conversion_factors['FoodID'] == food_id][[
+        'MeasureID', 'ConversionFactorValue']].set_index('MeasureID').to_dict()['ConversionFactorValue']
+    result.at[i, 'serving_sizes'] = serving_sizes
+
 print(result)
 
-# Connect to the MySQL database
-connection = mysql.connector.connect(
-    host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # or some other password
-    database='sampledb'
-)
+# # Connect to the MySQL database
+# connection = mysql.connector.connect(
+#     host='localhost',
+#     user='root',
+#     password=getenv("MYSQL_PWD"),  # or some other password
+#     database='sampledb'
+# )
 
-cursor = connection.cursor()
+# cursor = connection.cursor()
 
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS food_nutrient_info (
-    food_code INT PRIMARY KEY,
-    food_description TEXT,
-    calories FLOAT,
-    fat FLOAT,
-    protein FLOAT,
-    carbs FLOAT,
-    total_sugar FLOAT
-)
-""")
+# cursor.execute("""
+# CREATE TABLE IF NOT EXISTS food_nutrient_info (
+#     food_code INT PRIMARY KEY,
+#     food_description TEXT,
+#     calories FLOAT,
+#     fat FLOAT,
+#     protein FLOAT,
+#     carbs FLOAT,
+#     total_sugar FLOAT
+# )
+# """)
 
-insert_query = """
-INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar)
-VALUES (%s, %s, %s, %s, %s, %s, %s)
-"""
+# insert_query = """
+# INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar)
+# VALUES (%s, %s, %s, %s, %s, %s, %s)
+# """
 
-# Insert the dataframe records into the table
-for row in result.itertuples(index=False):
-    cursor.execute(insert_query, tuple(row))
+# # Insert the dataframe records into the table
+# for row in result.itertuples(index=False):
+#     cursor.execute(insert_query, tuple(row))
 
-# Commit the transaction
-connection.commit()
+# # Commit the transaction
+# connection.commit()
 
-# Close the cursor and connection
-cursor.close()
-connection.close()
+# # Close the cursor and connection
+# cursor.close()
+# connection.close()
