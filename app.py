@@ -3,19 +3,19 @@ from flask_bcrypt import Bcrypt, generate_password_hash, check_password_hash
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
 import mysql.connector
-from datetime import timedelta, date
+from datetime import timedelta, date, datetime
 
-from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app, update_log_by_id
+from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app, update_log_by_id, create_log_for_app
 from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id
 from logs import create_training_log, get_training_logs_by_id, update_training_log_by_id
 from logs import create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
 
 from exercise import get_exc_info_day, get_exc_info_week
 
+from database_error import DatabaseError
+
 from dotenv import load_dotenv
 from os import getenv
-# we dont need the time of the date, we just need YYYY-MM-DD version
-from datetime import datetime
 
 load_dotenv()
 
@@ -36,6 +36,10 @@ mydb = mysql.connector.connect(
     database='sampledb'  # actual database name
 )
 mycursor = mydb.cursor(dictionary=True)
+
+@app.errorhandler(DatabaseError)
+def handle_database_error(error):
+    return jsonify({"error": str(error)}), 500
 
 
 @app.route('/')
@@ -248,25 +252,14 @@ def log():
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
-        # get log plan
-        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
-        if not success:
-            return jsonify({"msg": "An error occurred while getting log"}), 500
-        if not log_or_err:
+        # get logs
+        log = get_log_by_id(mydb, patient_id, logs_ID)
+        if not log:
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
-        # get exc logs
         exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
-        if not exc_logs:
-            return jsonify({"msg": "An error occurred while getting exercise logs"}), 500
-        # get training logs
         training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
-        if not training_logs:
-            return jsonify({"msg": "An error occurred while getting training logs"}), 500
-        # get reflection logs
         reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
-        if not reflection_logs:
-            return jsonify({"msg": "An error occurred while getting reflection logs"}), 500
-
+        
         return jsonify({
             "log": log_or_err,
             "exc_logs": exc_logs,
@@ -281,24 +274,17 @@ def log():
         return jsonify({"msg": "Missing patient_id"}), 400
 
     if request.method == 'POST':  # creating new log
-        succeeded, log_id_or_err = create_log(mydb, patient_id, data)
-        if not succeeded:
-            return jsonify({"msg": "An error occurred while creating log"}), 500
-
-        return jsonify({"id": log_id_or_err}), 201
+        log_id = create_log(mydb, patient_id, data)
+        return jsonify({"id": log_id}), 201
 
     if request.method == 'PUT':  # updating log
         logs_ID = data.get('logs_ID', None)
         if not logs_ID:
             return jsonify({"msg": "Missing logs_ID"}), 400
-        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
-        if not success:
-            return jsonify({"msg": "This log does not exist!"}), 500
-        if not log_or_err:
+        log = get_log_by_id(mydb, patient_id, logs_ID)
+        if not log:
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
-        success = update_log_by_id(mydb, patient_id, data)
-        if not success:
-            return jsonify({"msg": "An error occurred while updating log"}), 500
+        update_log_by_id(mydb, patient_id, data)
         return jsonify({"msg": "Successfully updated log"}), 200
 
     if request.method == 'DELETE':
@@ -306,18 +292,12 @@ def log():
         if not logs_ID:
             return jsonify({"msg": "Missing logs_ID"}), 400
 
-        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
-        if not success:
-            return jsonify({"msg": "An error occurred while deleting log"}), 500
+        log = get_log_by_id(mydb, patient_id, logs_ID)
+        if not log:
+            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
 
-        if not log_or_err:
-            return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
-
-        success, log_id_or_err = delete_log_by_id(mydb, patient_id, logs_ID)
-        if not success:
-            return jsonify({"msg": "An error occurred while deleting log"}), 500
-
-        return jsonify({"msg": f"Successfully deleted log {logs_ID}"}), 200
+        delete_log_by_id(mydb, patient_id, log_id)
+        return jsonify({"msg": f"Successfully deleted log {log_id}"}), 200
 
 
 @app.route('/logs')
@@ -330,11 +310,8 @@ def logs():
     if not patient_id:
         return jsonify({"msg": "Missing patient_id"}), 400
 
-    success, logs_or_err = get_logs_by_patient(mydb, patient_id)
-    if not success:
-        return jsonify({"msg": "An error occurred while getting logs"}), 500
-
-    return jsonify({"data": logs_or_err}), 200
+    logs = get_logs_by_patient(mydb, patient_id)
+    return jsonify({"data": logs}), 200
 
 
 @app.route('/exc_log', methods=["GET", "POST", "PUT"])
@@ -353,11 +330,13 @@ def exc_log():
         created_by_app = data.pop('created_by_app', False)
         if created_by_app:
             log_id = get_log_id_for_app(mydb, patient_id)
+            daysperweek = get_daysperweek(mydb, patient_id, log_id)
+            currentDayNumber = get_day_number_entry_for_app(mydb, patient_id, log_id)
+            if currentDayNumber > daysperweek:
+                log_id = create_log_for_app(mydb, patient_id)
+                currentDayNumber = 1
             data['log_id'] = log_id
-            data['day_number_entry'] = get_day_number_entry_for_app(
-                mydb, patient_id, log_id)
-            print('patient id: ', patient_id)
-            print('log id: ', log_id)
+            data['day_number_entry'] = currentDayNumber
 
         mandatory_fields = ['log_id', 'day_number_entry']
         for field in mandatory_fields:
