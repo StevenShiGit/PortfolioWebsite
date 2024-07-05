@@ -1,8 +1,9 @@
-import json
+import json 
 import mysql.connector
 from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
+
 
 with open('foods.json') as f:
     foods = json.load(f)
