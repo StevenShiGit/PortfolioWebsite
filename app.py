@@ -517,9 +517,18 @@ def get_food_list():
     query = "SELECT * FROM food WHERE food_description LIKE %s"
     # Construct the LIKE pattern to search for similar names
     like_pattern = f"%{search_query}%"
-    mycursor.execute(query, (like_pattern,))
-    foods = mycursor.fetchall()
-    return jsonify(foods)
+
+    try:
+        mycursor.execute(query, (like_pattern,))
+        foods = mycursor.fetchall()
+        return jsonify(foods)
+    except Exception as e:
+        print(f"Error fetching food data: {e}")
+        return jsonify({"error": str(e)}), 500
+
+    # mycursor.execute(query, (like_pattern,))
+    # foods = mycursor.fetchall()
+    # return jsonify(foods)
 
 
 @app.route('/food_nutrient_info', methods=['GET'])

@@ -1,4 +1,5 @@
 import pandas as pd
+import json
 import mysql.connector
 from dotenv import load_dotenv
 from os import getenv
@@ -54,44 +55,45 @@ for i, row in result.iterrows():
     food_id = row['FoodCode']
     serving_sizes = conversion_factors[conversion_factors['FoodID'] == food_id][[
         'MeasureID', 'ConversionFactorValue']].set_index('MeasureID').to_dict()['ConversionFactorValue']
-    result.at[i, 'serving_sizes'] = serving_sizes
+    result.at[i, 'serving_sizes'] = json.dumps(serving_sizes)
 
 print(result)
 
-# # Connect to the MySQL database
-# connection = mysql.connector.connect(
-#     host='localhost',
-#     user='root',
-#     password=getenv("MYSQL_PWD"),  # or some other password
-#     database='sampledb'
-# )
+# Connect to the MySQL database
+connection = mysql.connector.connect(
+    host='localhost',
+    user='root',
+    password=getenv("MYSQL_PWD"),  # or some other password
+    database='sampledb'
+)
 
-# cursor = connection.cursor()
+cursor = connection.cursor()
 
-# cursor.execute("""
-# CREATE TABLE IF NOT EXISTS food_nutrient_info (
-#     food_code INT PRIMARY KEY,
-#     food_description TEXT,
-#     calories FLOAT,
-#     fat FLOAT,
-#     protein FLOAT,
-#     carbs FLOAT,
-#     total_sugar FLOAT
-# )
-# """)
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS food_nutrient_info (
+    food_code INT PRIMARY KEY,
+    food_description TEXT,
+    calories FLOAT,
+    fat FLOAT,
+    protein FLOAT,
+    carbs FLOAT,
+    total_sugar FLOAT,
+    serving_sizes TEXT
+)
+""")
 
-# insert_query = """
-# INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar)
-# VALUES (%s, %s, %s, %s, %s, %s, %s)
-# """
+insert_query = """
+INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+"""
 
-# # Insert the dataframe records into the table
-# for row in result.itertuples(index=False):
-#     cursor.execute(insert_query, tuple(row))
+# Insert the dataframe records into the table
+for row in result.itertuples(index=False):
+    cursor.execute(insert_query, tuple(row))
 
-# # Commit the transaction
-# connection.commit()
+# Commit the transaction
+connection.commit()
 
-# # Close the cursor and connection
-# cursor.close()
-# connection.close()
+# Close the cursor and connection
+cursor.close()
+connection.close()
