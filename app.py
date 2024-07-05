@@ -5,10 +5,10 @@ from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date
 
-from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app
-from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app
-from logs import create_training_log, get_training_logs_by_id
-from logs import create_reflection_log, get_reflection_logs_by_id
+from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app, update_log_by_id
+from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id
+from logs import create_training_log, get_training_logs_by_id, update_training_log_by_id
+from logs import create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
 
 from exercise import get_exc_info_day, get_exc_info_week
 
@@ -233,37 +233,37 @@ def admin_dashboard():
     return jsonify({"msg": "User not found"}), 404
 
 
-@app.route('/log', methods=['POST', 'GET', 'DELETE'])
+@app.route('/log', methods=['POST', 'GET', 'PUT', 'DELETE'])
 @jwt_required()
 def log():
     claims = get_jwt()
-    if request.method == "GET":
-        log_id = request.args.get('log_id')
+    if request.method == "GET":  # making a new log
+        logs_ID = request.args.get('logs_ID')
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         # input validation
-        if not log_id:
-            return jsonify({"msg": "Missing log_id"}), 400
+        if not logs_ID:
+            return jsonify({"msg": "Missing logs_ID"}), 400
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
         # get log plan
-        success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
+        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
         if not success:
             return jsonify({"msg": "An error occurred while getting log"}), 500
         if not log_or_err:
-            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
+            return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
         # get exc logs
-        exc_logs = get_exc_logs_by_id(mydb, patient_id, log_id)
+        exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
         if not exc_logs:
             return jsonify({"msg": "An error occurred while getting exercise logs"}), 500
         # get training logs
-        training_logs = get_training_logs_by_id(mydb, patient_id, log_id)
+        training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
         if not training_logs:
             return jsonify({"msg": "An error occurred while getting training logs"}), 500
         # get reflection logs
-        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, log_id)
+        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
         if not reflection_logs:
             return jsonify({"msg": "An error occurred while getting reflection logs"}), 500
 
@@ -279,32 +279,45 @@ def log():
     ) if claims['role'] == 'patient' else data['patient_id'] if 'patient_id' in data.keys() else None
     if not patient_id:
         return jsonify({"msg": "Missing patient_id"}), 400
-    data['patient_id'] = patient_id
 
     if request.method == 'POST':  # creating new log
-        succeeded, log_id_or_err = create_log(mydb, data)
+        succeeded, log_id_or_err = create_log(mydb, patient_id, data)
         if not succeeded:
             return jsonify({"msg": "An error occurred while creating log"}), 500
 
         return jsonify({"id": log_id_or_err}), 201
 
-    if request.method == 'DELETE':
-        log_id = data.get('log_id', None)
-        if not log_id:
-            return jsonify({"msg": "Missing log_id"}), 400
+    if request.method == 'PUT':  # updating log
+        logs_ID = data.get('logs_ID', None)
+        if not logs_ID:
+            return jsonify({"msg": "Missing logs_ID"}), 400
+        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
+        if not success:
+            return jsonify({"msg": "This log does not exist!"}), 500
+        if not log_or_err:
+            return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
+        success = update_log_by_id(mydb, patient_id, data)
+        if not success:
+            return jsonify({"msg": "An error occurred while updating log"}), 500
+        return jsonify({"msg": "Successfully updated log"}), 200
 
-        success, log_or_err = get_log_by_id(mydb, patient_id, log_id)
+    if request.method == 'DELETE':
+        logs_ID = data.get('logs_ID', None)
+        if not logs_ID:
+            return jsonify({"msg": "Missing logs_ID"}), 400
+
+        success, log_or_err = get_log_by_id(mydb, patient_id, logs_ID)
         if not success:
             return jsonify({"msg": "An error occurred while deleting log"}), 500
 
         if not log_or_err:
-            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
+            return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
 
-        success, log_id_or_err = delete_log_by_id(mydb, patient_id, log_id)
+        success, log_id_or_err = delete_log_by_id(mydb, patient_id, logs_ID)
         if not success:
             return jsonify({"msg": "An error occurred while deleting log"}), 500
 
-        return jsonify({"msg": f"Successfully deleted log {log_id}"}), 200
+        return jsonify({"msg": f"Successfully deleted log {logs_ID}"}), 200
 
 
 @app.route('/logs')
@@ -324,7 +337,7 @@ def logs():
     return jsonify({"data": logs_or_err}), 200
 
 
-@app.route('/exc_log', methods=["GET", "POST"])
+@app.route('/exc_log', methods=["GET", "POST", "PUT"])
 @jwt_required()
 def exc_log():
     claims = get_jwt()
@@ -371,8 +384,17 @@ def exc_log():
 
         return jsonify({"exc_logs": exc_logs})
 
+    if request.method == "PUT":
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+        data = request.get_json()
+        success = update_exc_log_by_id(mydb, patient_id, data)
+        if not success:
+            return jsonify({"msg": "An error occurred while updating exercise log"}), 500
+        return jsonify({"msg": "Successfully updated exercise log"}), 200
 
-@app.route('/training_log', methods=["POST"])
+
+@app.route('/training_log', methods=["GET", "POST", "PUT"])
 @jwt_required()
 def training_log():
     claims = get_jwt()
@@ -394,9 +416,31 @@ def training_log():
             return jsonify({"msg": "An error occurred while creating training log"}), 500
 
         return jsonify({"training_log_id": training_log_id}), 201
+    if request.method == "GET":
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+        log_id = request.args.get('log_id')
+
+        if not (patient_id and log_id):
+            return jsonify({"msg": f"Missing patient_id or log_id"}), 400
+
+        training_logs = get_training_logs_by_id(mydb, patient_id, log_id)
+        if not training_logs:
+            return jsonify({"msg": "An error occurred while getting training logs"}), 500
+
+        return jsonify({"exc_logs": training_logs})
+
+    if request.method == "PUT":
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+        data = request.get_json()
+        success = update_training_log_by_id(mydb, patient_id, data)
+        if not success:
+            return jsonify({"msg": "An error occurred while updating training logs"}), 500
+        return jsonify({"msg": "Successfully updated training log"}), 200
 
 
-@app.route('/reflection_log', methods=["POST"])
+@app.route('/reflection_log', methods=["GET", "PUT", "POST"])
 @jwt_required()
 def reflection_log():
     claims = get_jwt()
@@ -418,6 +462,29 @@ def reflection_log():
             return jsonify({"msg": "An error occurred while creating reflection log"}), 500
 
         return jsonify({"reflection_log_id": reflection_log_id}), 201
+
+    if request.method == "GET":
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+        id = request.args.get('id')
+
+        if not (patient_id and id):
+            return jsonify({"msg": f"Missing patient_id or log_id"}), 400
+
+        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, id)
+        if not reflection_logs:
+            return jsonify({"msg": "An error occurred while getting reflection logs"}), 500
+
+        return jsonify({"reflection_logs": reflection_logs}), 200
+
+    if request.method == "PUT":
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+        data = request.get_json()
+        success = update_reflection_log_by_id(mydb, patient_id, data)
+        if not success:
+            return jsonify({"msg": "An error occurred while updating reflection log."}), 500
+        return jsonify({"msg": "Successfully updated reflection log"}), 200
 
 
 @app.route('/exercise_info_day', methods=['POST'])

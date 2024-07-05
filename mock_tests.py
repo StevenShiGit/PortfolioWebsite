@@ -44,6 +44,14 @@ log_data = {
     "other_comments": "Ensure proper hydration",
 }
 
+log_data_to_update = {
+    "logs_NAME": "Updated Log",
+    "logs_startdate": (date.today() + timedelta(days=1)).isoformat(),
+    "daysperweek": 3,
+    "target_HR": "100-140",
+    "prescription": "20 mins of light exercise",
+    "other_comments": "Take breaks as needed",
+}
 exc_log_data = {
     "day_number_entry": 1,
     "exc_date": date.today().isoformat(),
@@ -58,6 +66,21 @@ exc_log_data = {
     "exc_RPE": 5,
     "exc_RTC": "Good",
     "exc_row_comments": "Good workout"
+}
+
+exc_log_data_to_update = {
+    "exc_date": (date.today() + timedelta(days=1)).isoformat(),
+    "exc_weight": 160,
+    "exc_type": "Cycling",
+    "exc_distance": 10,
+    "exc_duration": 45,
+    "exc_resting_hr": 65,
+    "exc_active_hr": 130,
+    "exc_resting_bp": "122/82",
+    "exc_active_bp": "142/92",
+    "exc_RPE": 6,
+    "exc_RTC": "Excellent",
+    "exc_row_comments": "Great workout"
 }
 # creates a patient and returns the id associated with the patient
 
@@ -109,15 +132,19 @@ def create_patient(patient_info):
 
 
 def database_testing():
+    mycursor.execute(
+        "DELETE FROM patients WHERE email_address = %s", (patient_1['email_address'],))
+    mycursor.execute("SELECT * FROM patients")
+    print(mycursor.fetchall())
+    db.commit()
     print("### create_patient")
     patient_id = create_patient(patient_1)
     print("Patient ID: ", patient_id)
     print("-------------------------")
     print("### create_log")
-    log_data['patient_id'] = patient_id
-    success, log_1_id = logs.create_log(db, log_data)
+    success, log_1_id = logs.create_log(db, patient_id, log_data)
     print("Prints true if log 1 was created successfully: ", success)
-    success, log_2_id = logs.create_log(db, log_data)
+    success, log_2_id = logs.create_log(db, patient_id, log_data)
     print("Prints true if log 2 was created successfully: ", success)
     print("Log 1 ID: ", log_1_id)
     print("Log 2 ID: ", log_2_id)
@@ -131,6 +158,13 @@ def database_testing():
     success, log = logs.get_log_by_id(db, patient_id, log_1_id)
     print("Prints true if log 1 was retrieved successfully: ", success)
     print("Log 1: ", log)
+    print("-------------------------")
+    print("### update_log")
+    log_data_to_update['logs_ID'] = log_2_id
+    success = logs.update_log_by_id(db, patient_id, log_data_to_update)
+    print("Prints true if log 2 was updated successfully: ", success)
+    success, log = logs.get_log_by_id(db, patient_id, log_2_id)
+    print("Updated log 2: ", log)
     print("-------------------------")
     print("### delete_log")
     success = logs.delete_log_by_id(db, patient_id, log_2_id)
@@ -150,14 +184,28 @@ def database_testing():
     print("### get_exc_logs_by_id")
     exc_logs = logs.get_exc_logs_by_id(db, patient_id, log_1_id)
     print("Excercise logs (error if False): ", exc_logs)
+    print("-------------------------")
+    print("### update_exc_log_by_id")
+    exc_log_data_to_update['id'] = exc_log_id
+    success = logs.update_exc_log_by_id(db, patient_id, exc_log_data_to_update)
+    print("Prints true if exercise log was updated successfully: ", success)
+    exc_logs = logs.get_exc_logs_by_id(db, patient_id, log_1_id)
+    print("Updated exercise logs: ", exc_logs)
+    print("****NOTE: WE SHOULD CHECK IF THE UPDATED EXERCISE LOG IS CORRECT****")
+    print("-------------------------")
+    print("-------------------------")
+    print("-------------------------")
     print("Testing completed, reverting changes")
-    # mycursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
-    # db.commit()
-    # print("Patient deleted, displaying patients table")
-    # mycursor.execute("SELECT * FROM patients
-    # print(mycursor.fetchall())
-    # print("Reverting changes completed")
-    # db.close()
+    print("-------------------------")
+    print("-------------------------")
+    print("-------------------------")
+    mycursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
+    db.commit()
+    print("Patient deleted, displaying patients table")
+    mycursor.execute("SELECT * FROM patients")
+    print(mycursor.fetchall())
+    print("Reverting changes completed")
+    db.close()
 
 
 database_testing()

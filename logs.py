@@ -74,8 +74,7 @@ def get_day_number_entry_for_app(db, patient_id, log_id):
     return new_day_number
 
 
-def create_log(db, data):
-    patient_id = data['patient_id']
+def create_log(db, patient_id, data):
     logs_startdate = data['logs_startdate']
     # default to 'Log starting on [MM-DD-YYYY]'
     logs_NAME = data.get('logs_NAME', 'Log starting on ' + logs_startdate)
@@ -146,10 +145,11 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
         cursor.execute(query, (patient_id,))
         data = cursor.fetchall()
         print(data)
-        cursor.close()
     except mysql.connector.Error as e:
         print(f"Something went wrong: {e}")
         return False, e
+    finally:
+        cursor.close()
     return True, data
 
 
@@ -160,6 +160,75 @@ def get_log_by_id(db, patient_id, log_id):
         return True, logs_or_err[0] if len(logs_or_err) > 0 else None
     else:
         return False, logs_or_err
+
+
+def update_log_by_id(db, patient_id, data):
+    # Ensure 'log_id' is provided for the update
+    logs_ID = data.pop('logs_ID', None)
+    if logs_ID is None or patient_id is None:
+        print("No log_id or patient_id provided for update")
+        return False
+
+    update_parts = []
+    update_params = []
+
+    # Optional fields that can be updated
+    if 'logs_startdate' in data:
+        update_parts.append("logs_startdate = %s")
+        update_params.append(data['logs_startdate'])
+        update_parts.append("logs_STATUS = %s")
+        update_params.append(get_logs_status(data['logs_startdate']))
+        if 'daysperweek' in data:
+            update_parts.append("logs_enddate = %s")
+            update_params.append(get_end_date(
+                data['logs_startdate'], data['daysperweek']))
+
+    if 'logs_NAME' in data:
+        update_parts.append("logs_NAME = %s")
+        update_params.append(data['logs_NAME'])
+
+    if 'daysperweek' in data:
+        update_parts.append("daysperweek = %s")
+        update_params.append(data['daysperweek'])
+
+    if 'target_HR' in data:
+        update_parts.append("target_HR = %s")
+        update_params.append(data['target_HR'])
+
+    if 'prescription' in data:
+        update_parts.append("prescription = %s")
+        update_params.append(data['prescription'])
+
+    if 'other_comments' in data:
+        update_parts.append("other_comments = %s")
+        update_params.append(data['other_comments'])
+
+    if 'created_on_app' in data:
+        update_parts.append("created_on_app = %s")
+        update_params.append(data['created_on_app'])
+
+    # If no fields to update, return
+    if not update_parts:
+        print("No data provided for update")
+        return False
+
+    update_query = "UPDATE logs SET " + \
+        ", ".join(update_parts) + " WHERE logs_ID = %s AND patient_id = %s ;"
+    update_params.extend([logs_ID, patient_id])
+
+    update_cursor = db.cursor()
+
+    try:
+        update_cursor.execute("START TRANSACTION")
+        update_cursor.execute(update_query, tuple(update_params))
+        db.commit()
+    except mysql.connector.Error as e:
+        print(f"Something went wrong while updating the log: {e}")
+        db.rollback()
+        return False, e
+    finally:
+        update_cursor.close()
+    return True
 
 
 def delete_log_by_id(db, patient_id, log_id):
@@ -178,17 +247,18 @@ def delete_log_by_id(db, patient_id, log_id):
         log_cursor.close()
 
 
-def create_exc_log(db, patient_id, data):    
+def create_exc_log(db, patient_id, data):
     exc_log_id = 0
-    
+
     data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
-    
+
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
-    
-    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
+
+    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({
+        values_string});"
     exc_cursor = db.cursor()
     try:
         exc_cursor.execute("START TRANSACTION")
@@ -203,8 +273,8 @@ def create_exc_log(db, patient_id, data):
         exc_cursor.close()
 
     return exc_log_id
-    
-    
+
+
 def get_exc_logs_by_id(db, patient_id, log_id):
     data = []
     query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s;"
@@ -213,24 +283,64 @@ def get_exc_logs_by_id(db, patient_id, log_id):
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
         print('get_exc_logs_by_id: ', data)
-        cursor.close()
     except mysql.connector.Error as e:
-        print(f"Something went wrong while getting exc logs for log {log_id}: {e}")
+        print(f"Something went wrong while getting exc logs for log {
+              log_id}: {e}")
         return False
+    finally:
+        cursor.close()
     return data
+
+
+def update_exc_log_by_id(db, patient_id, data):
+    # Prepare the update query dynamically based on provided data
+    update_parts = []
+    update_params = []
+
+    id = data.pop('id', None)
+    if id is None or patient_id is None:
+        print("Either patient id or log id wasn't provided for update")
+        return False
+
+    for column, value in data.items():
+        update_parts.append(f"{column} = %s")
+        update_params.append(value)
+
+    if not update_parts:
+        print("No data provided for update")
+        return False
+
+    update_query = "UPDATE exc_logs SET " + \
+        ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
+    update_params.extend([id, patient_id])
+    update_cursor = db.cursor()
+
+    try:
+        update_cursor.execute("START TRANSACTION")
+        update_cursor.execute(update_query, tuple(update_params))
+        db.commit()
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while updating training log: {e}")
+        return False
+    finally:
+        update_cursor.close()
+
+    return True
 
 
 def create_training_log(db, patient_id, data):
     training_log_id = 0
-    
+
     data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
-    
+
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
-    
-    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({values_string});"
+
+    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({
+        values_string});"
     training_cursor = db.cursor()
     try:
         training_cursor.execute("START TRANSACTION")
@@ -255,24 +365,65 @@ def get_training_logs_by_id(db, patient_id, log_id):
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
         print('get_training_logs_by_id: ', data)
-        cursor.close()
     except mysql.connector.Error as e:
-        print(f"Something went wrong while getting training logs for log {log_id}: {e}")
+        print(f"Something went wrong while getting training logs for log {
+              log_id}: {e}")
         return False
+    finally:
+        cursor.close()
     return data
-    
+
+
+def update_training_log_by_id(db, patient_id, data):
+    # Prepare the update query dynamically based on provided data
+    update_parts = []
+    update_params = []
+
+    id = data.pop('id', None)
+    if id is None or patient_id is None:
+        print("Either patient id or log id wasn't provided for update")
+        return False
+
+    for column, value in data.items():
+        update_parts.append(f"{column} = %s")
+        update_params.append(value)
+
+    if not update_parts:
+        print("No data provided for update")
+        return False
+
+    update_query = "UPDATE exc_logs SET " + \
+        ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
+    update_params.extend([id, patient_id])
+
+    update_cursor = db.cursor()
+
+    try:
+        update_cursor.execute("START TRANSACTION")
+        update_cursor.execute(update_query, tuple(update_params))
+        db.commit()
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while updating training log: {e}")
+        return False
+    finally:
+        update_cursor.close()
+
+    return True
+
 
 def create_reflection_log(db, patient_id, data):
     reflection_log_id = 0
-    
+
     data['patient_id'] = patient_id
     columns = data.keys()
     columns_string = ','.join([column for column in columns])
-    
+
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
-    
-    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({values_string});"
+
+    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({
+        values_string});"
     reflection_cursor = db.cursor()
     try:
         reflection_cursor.execute("START TRANSACTION")
@@ -297,8 +448,48 @@ def get_reflection_logs_by_id(db, patient_id, log_id):
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
         print('get_reflection_logs_by_id: ', data)
-        cursor.close()
     except mysql.connector.Error as e:
-        print(f"Something went wrong while getting reflection logs for log {log_id}: {e}")
+        print(f"Something went wrong while getting reflection logs for log {
+              log_id}: {e}")
         return False
+    finally:
+        cursor.close()
     return data
+
+
+def update_reflection_log_by_id(db, patient_id, data):
+    # Prepare the update query dynamically based on provided data
+    update_parts = []
+    update_params = []
+
+    id = data.pop('id', None)
+    if id is None or patient_id is None:
+        print("Either patient id or log id wasn't provided for update")
+        return False
+
+    for column, value in data.items():
+        update_parts.append(f"{column} = %s")
+        update_params.append(value)
+
+    if not update_parts:
+        print("No data provided for update")
+        return False
+
+    update_query = "UPDATE exc_logs SET " + \
+        ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
+    update_params.extend([id, patient_id])
+
+    update_cursor = db.cursor()
+
+    try:
+        update_cursor.execute("START TRANSACTION")
+        update_cursor.execute(update_query, tuple(update_params))
+        db.commit()
+    except mysql.connector.Error as e:
+        db.rollback()
+        print(f"Something went wrong while updating training log: {e}")
+        return False
+    finally:
+        update_cursor.close()
+
+    return True

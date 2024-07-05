@@ -1,0 +1,4 @@
+GENERAL INFORMATION ABOUT BACKEND
+- log PUT request requires patient id as well
+- other PUT requests just need the unique log id associated to it
+(i.e., exercise logs needs exercise logs id)
