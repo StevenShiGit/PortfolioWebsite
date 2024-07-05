@@ -39,7 +39,9 @@ CREATE TABLE IF NOT EXISTS `logs` (
   `target_HR` VARCHAR(255),
   `prescription` VARCHAR(255),
   `other_comments` MEDIUMTEXT,
-  `created_on_app` BOOLEAN NOT NULL DEFAULT FALSE
+  `created_on_app` BOOLEAN NOT NULL DEFAULT FALSE,
+  `hospital_visit_status` VARCHAR(5),
+  `final_comments` MEDIUMTEXT
 );
 
 CREATE TABLE IF NOT EXISTS `exc_logs` (
@@ -61,9 +63,7 @@ CREATE TABLE IF NOT EXISTS `exc_logs` (
   `exc_RTC` VARCHAR(255),
   `exc_row_comments` VARCHAR(255),
   `exc_pre_BS` INT,
-  `exc_post_BS` INT,
-  `hospital_visit_status` VARCHAR(5),
-  `final_comments` MEDIUMTEXT
+  `exc_post_BS` INT
 );
 
 CREATE TABLE IF NOT EXISTS `training_logs` (
