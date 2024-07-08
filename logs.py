@@ -429,7 +429,7 @@ def create_reflection_log(db, patient_id, data):
         reflection_log_id = reflection_cursor.lastrowid
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to create exercise log") from e
+        raise DatabaseError("Failed to create reflection log") from e
     finally:
         reflection_cursor.close()
 

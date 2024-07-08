@@ -183,8 +183,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -261,7 +260,7 @@ def log():
         reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
         
         return jsonify({
-            "log": log_or_err,
+            "log": log,
             "exc_logs": exc_logs,
             "training_logs": training_logs,
             "reflection_logs": reflection_logs
@@ -274,7 +273,39 @@ def log():
         return jsonify({"msg": "Missing patient_id"}), 400
 
     if request.method == 'POST':  # creating new log
+        mandatory_fields = ['logs_startdate', 'daysperweek']
+        for field in mandatory_fields:
+            if field not in data: return jsonify({"msg": f"Missing {field}"}), 400
+        
         log_id = create_log(mydb, patient_id, data)
+        currDate = date.fromisoformat(data['logs_startdate'])
+        
+        # pre-populate logs
+        for day in range(1, data['daysperweek']+1):
+            exc_data = {
+                "patient_id": patient_id,
+                "log_id": log_id,
+                "day_number_entry": day,
+                "exc_date": currDate,
+            }
+            create_exc_log(mydb, patient_id, exc_data)
+            
+            training_data = {
+                "patient_id": patient_id,
+                "log_id": log_id,
+                "day_number_entry": day,
+                "date_entry": currDate
+            }
+            create_training_log(mydb, patient_id, training_data)
+            
+            reflection_data = {
+                'patient_id': patient_id,
+                'log_id': log_id,
+            }
+            create_reflection_log(mydb, patient_id, reflection_data)
+            
+            currDate += timedelta(days=1)
+        
         return jsonify({"id": log_id}), 201
 
     if request.method == 'PUT':  # updating log
