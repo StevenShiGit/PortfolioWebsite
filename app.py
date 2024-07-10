@@ -556,7 +556,7 @@ def get_food_nutrient_info():
     return jsonify(nutrient_info)
 
 
-@app.route('nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
+@app.route('/nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
 @jwt_required()
 def nutrition_logs():
     claims = get_jwt()

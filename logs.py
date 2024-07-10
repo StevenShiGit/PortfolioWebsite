@@ -450,7 +450,7 @@ def get_reflection_logs_by_id(db, patient_id, log_id):
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
-        print('get_reflection_logs_by_id: ', data)
+        print('get_reflection_logs_by_id: ', len(data))
     except Error as e:
         raise DatabaseError(
             f"Failed to get reflection logs for log {log_id}") from e
