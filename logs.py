@@ -2,6 +2,7 @@ from datetime import timedelta, date
 from mysql.connector import Error
 from database_error import DatabaseError
 
+
 def get_admin_id_from_username(db, username):
     admin_cursor = db.cursor(dictionary=True)
     row = ()
@@ -36,7 +37,7 @@ def get_end_date(logs_startdate, daysperweek):
 def get_daysperweek(db, patient_id, log_id):
     log = get_log_by_id(db, patient_id, log_id)
     return log['daysperweek'] if log else None
-    
+
 
 def get_log_id_for_app(db, patient_id):
     # check for existing valid log
@@ -144,11 +145,11 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id,))
         data = cursor.fetchall()
-        
+
         for row in data:
             row['logs_startdate'] = row['logs_startdate'].isoformat()
             row['logs_enddate'] = row['logs_enddate'].isoformat()
-        
+
         print('get logs by patient: ', len(data))
     except Error as e:
         raise DatabaseError("Failed to get logs") from e
@@ -222,7 +223,7 @@ def update_log_by_id(db, patient_id, data):
         update_cursor.execute("START TRANSACTION")
         update_cursor.execute(update_query, tuple(update_params))
         db.commit()
-    except mysql.connector.Error as e:
+    except Error as e:
         print(f"Something went wrong while updating the log: {e}")
         db.rollback()
         return False, e
@@ -257,7 +258,8 @@ def create_exc_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
+    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({
+        values_string});"
     exc_cursor = db.cursor()
     try:
         exc_cursor.execute("START TRANSACTION")
@@ -280,14 +282,15 @@ def get_exc_logs_by_id(db, patient_id, log_id):
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
-        
+
         for row in data:
             if 'exc_date' in row:
                 row['exc_date'] = row['exc_date'].isoformat()
-        
+
         print('get_exc_logs_by_id: ', len(data))
     except Error as e:
-        raise DatabaseError(f"Failed to get exercise logs for log {log_id}") from e
+        raise DatabaseError(
+            f"Failed to get exercise logs for log {log_id}") from e
     finally:
         cursor.close()
     return data
@@ -320,7 +323,7 @@ def update_exc_log_by_id(db, patient_id, data):
         update_cursor.execute("START TRANSACTION")
         update_cursor.execute(update_query, tuple(update_params))
         db.commit()
-    except mysql.connector.Error as e:
+    except Error as e:
         db.rollback()
         raise DatabaseError("Failed to update exercise log") from e
     finally:
@@ -339,7 +342,8 @@ def create_training_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({values_string});"
+    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({
+        values_string});"
     training_cursor = db.cursor()
     try:
         training_cursor.execute("START TRANSACTION")
@@ -362,13 +366,14 @@ def get_training_logs_by_id(db, patient_id, log_id):
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
-        
+
         for row in data:
             row['date_entry'] = row['date_entry'].isoformat()
-        
+
         print('get_training_logs_by_id: ', len(data))
     except Error as e:
-        raise DatabaseError(f"Failed to get training logs for log {log_id}") from e
+        raise DatabaseError(
+            f"Failed to get training logs for log {log_id}") from e
     finally:
         cursor.close()
     return data
@@ -402,9 +407,10 @@ def update_training_log_by_id(db, patient_id, data):
         update_cursor.execute("START TRANSACTION")
         update_cursor.execute(update_query, tuple(update_params))
         db.commit()
-    except mysql.connector.Error as e:
+    except Error as e:
         db.rollback()
-        raise DatabaseError(f"Failed to update training logs for log {log_id}") from e
+        raise DatabaseError(
+            f"Failed to update training logs for log {id}") from e
     finally:
         update_cursor.close()
     return True
@@ -420,7 +426,8 @@ def create_reflection_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({values_string});"
+    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({
+        values_string});"
     reflection_cursor = db.cursor()
     try:
         reflection_cursor.execute("START TRANSACTION")
@@ -445,7 +452,8 @@ def get_reflection_logs_by_id(db, patient_id, log_id):
         data = cursor.fetchall()
         print('get_reflection_logs_by_id: ', data)
     except Error as e:
-        raise DatabaseError(f"Failed to get reflection logs for log {log_id}") from e
+        raise DatabaseError(
+            f"Failed to get reflection logs for log {log_id}") from e
         return False
     finally:
         cursor.close()
@@ -480,7 +488,7 @@ def update_reflection_log_by_id(db, patient_id, data):
         update_cursor.execute("START TRANSACTION")
         update_cursor.execute(update_query, tuple(update_params))
         db.commit()
-    except mysql.connector.Error as e:
+    except Error as e:
         db.rollback()
         raise DatabaseError(f"Failed to get update reflection log") from e
         return False

@@ -5,13 +5,16 @@ from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date, datetime
 
-from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, get_log_id_for_app, update_log_by_id, create_log_for_app
+from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id
+from logs import create_log_for_app, get_log_id_for_app, get_daysperweek
 from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id
 from logs import create_training_log, get_training_logs_by_id, update_training_log_by_id
 from logs import create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
 
 from exercise import get_exc_info_day, get_exc_info_week
 
+# not sure if last one is ever used
+from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_nutrition_log_by_id
 from database_error import DatabaseError
 
 from dotenv import load_dotenv
@@ -36,6 +39,7 @@ mydb = mysql.connector.connect(
     database='sampledb'  # actual database name
 )
 mycursor = mydb.cursor(dictionary=True)
+
 
 @app.errorhandler(DatabaseError)
 def handle_database_error(error):
@@ -258,7 +262,7 @@ def log():
         exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
         training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
         reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
-        
+
         return jsonify({
             "log": log,
             "exc_logs": exc_logs,
@@ -362,7 +366,8 @@ def exc_log():
         if created_by_app:
             log_id = get_log_id_for_app(mydb, patient_id)
             daysperweek = get_daysperweek(mydb, patient_id, log_id)
-            currentDayNumber = get_day_number_entry_for_app(mydb, patient_id, log_id)
+            currentDayNumber = get_day_number_entry_for_app(
+                mydb, patient_id, log_id)
             if currentDayNumber > daysperweek:
                 log_id = create_log_for_app(mydb, patient_id)
                 currentDayNumber = 1
@@ -549,6 +554,39 @@ def get_food_nutrient_info():
     mycursor.execute(query, (food_code,))
     nutrient_info = mycursor.fetchone()
     return jsonify(nutrient_info)
+
+
+@app.route('nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
+@jwt_required()
+def nutrition_logs():
+    claims = get_jwt()
+    if request.method == "GET":
+        patient_id = get_jwt_identity()
+        logs = get_nutrition_logs_by_patient(mydb, patient_id)
+        return jsonify({"data": logs}), 200
+    if request.method == "POST":
+        data = request.get_json()
+        patient_id = get_jwt_identity()
+        log_id = create_nutrition_log(mydb, patient_id, data)
+        return jsonify({"id": log_id
+                        }), 201
+    if request.method == "PUT":
+        data = request.get_json()
+        patient_id = get_jwt_identity()
+        success = update_nutrition_log_by_id(mydb, patient_id, data)
+        if not success:
+            return jsonify({"msg": "An error occurred while updating nutrition log"}), 500
+        return jsonify({"msg": "Successfully updated nutrition log"}), 200
+    if request.method == "DELETE":
+        data = request.get_json()
+        patient_id = get_jwt_identity()
+        log_id = data.get('log_id', None)
+        if not log_id:
+            return jsonify({"msg": "Missing log_id"}), 400
+        success = delete_nutrition_log_by_id(mydb, patient_id, log_id)
+        if not success:
+            return jsonify({"msg": "An error occurred while deleting nutrition log"}), 500
+        return jsonify({"msg": "Successfully deleted nutrition log"}), 200
 
 
 if __name__ == '__main__':

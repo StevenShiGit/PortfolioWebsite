@@ -120,6 +120,22 @@ CREATE TABLE IF NOT EXISTS `exc_training_reflection_logs` (
   `comments_saturday` VARCHAR(255)
 );
 
+CREATE TABLE IF NOT EXISTS `nutrition_logs` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `patient_id` INT NOT NULL,
+  `date` DATE NOT NULL, 
+  `food` VARCHAR(256) NOT NULL,
+  `calories` INT,
+  `fat` FLOAT NOT NULL,
+  `protein` FLOAT NOT NULL,
+  `carbs` FLOAT NOT NULL,
+  `total_sugar` FLOAT NOT NULL,
+  `amount` FLOAT NOT NULL,
+  `unit` VARCHAR(256) NOT NULL,
+)
+
+ALTER TABLE `nutrition_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
+
 ALTER TABLE `logs` ADD FOREIGN KEY (`admin_id`) REFERENCES `admin` (`id`) ON DELETE CASCADE;
 ALTER TABLE `logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 
