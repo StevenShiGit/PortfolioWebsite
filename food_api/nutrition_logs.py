@@ -27,6 +27,10 @@ def create_nutrition_log(db, patient_id, data):
         data[metric] *= data['amount']
     data['patient_id'] = patient_id
     data['date'] = date.today()
+
+    if 'unit' not in data:
+        data['unit'] = '1 Serving'
+
     nutrition_cursor = db.cursor()
 
     try:

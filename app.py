@@ -187,7 +187,8 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {
+                        set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -279,11 +280,12 @@ def log():
     if request.method == 'POST':  # creating new log
         mandatory_fields = ['logs_startdate', 'daysperweek']
         for field in mandatory_fields:
-            if field not in data: return jsonify({"msg": f"Missing {field}"}), 400
-        
+            if field not in data:
+                return jsonify({"msg": f"Missing {field}"}), 400
+
         log_id = create_log(mydb, patient_id, data)
         currDate = date.fromisoformat(data['logs_startdate'])
-        
+
         # pre-populate logs
         for day in range(1, data['daysperweek']+1):
             exc_data = {
@@ -293,7 +295,7 @@ def log():
                 "exc_date": currDate,
             }
             create_exc_log(mydb, patient_id, exc_data)
-            
+
             training_data = {
                 "patient_id": patient_id,
                 "log_id": log_id,
@@ -301,15 +303,15 @@ def log():
                 "date_entry": currDate
             }
             create_training_log(mydb, patient_id, training_data)
-            
+
             reflection_data = {
                 'patient_id': patient_id,
                 'log_id': log_id,
             }
             create_reflection_log(mydb, patient_id, reflection_data)
-            
+
             currDate += timedelta(days=1)
-        
+
         return jsonify({"id": log_id}), 201
 
     if request.method == 'PUT':  # updating log
@@ -562,28 +564,66 @@ def nutrition_logs():
     claims = get_jwt()
     if request.method == "GET":
         patient_id = get_jwt_identity()
+
+        if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+
         logs = get_nutrition_logs_by_patient(mydb, patient_id)
+
+        if not logs:
+            return jsonify({"msg": "An error occurred while getting nutrition logs"}), 500
+
         return jsonify({"data": logs}), 200
     if request.method == "POST":
         data = request.get_json()
         patient_id = get_jwt_identity()
+
+        if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+
+        mandatory_fields = ['food', 'amount']
+        for field in mandatory_fields:
+            if field not in data:
+                return jsonify({"msg": f"Missing {field}"}), 400
+            if field == 'amount' and data['amount'] <= 0:
+                return jsonify({"msg": "Amount must be greater than 0"}), 400
         log_id = create_nutrition_log(mydb, patient_id, data)
-        return jsonify({"id": log_id
-                        }), 201
+        if not log_id:
+            return jsonify({"msg": "An error occurred while creating nutrition log"}), 500
+        return jsonify({"id": log_id}), 201
+
     if request.method == "PUT":
         data = request.get_json()
         patient_id = get_jwt_identity()
+
+        if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+
+        mandatory_fields = ['id']
+        for field in mandatory_fields:
+            if field not in data:
+                return jsonify({"msg": f"Missing {field}"}), 400
+
         success = update_nutrition_log_by_id(mydb, patient_id, data)
         if not success:
             return jsonify({"msg": "An error occurred while updating nutrition log"}), 500
+
         return jsonify({"msg": "Successfully updated nutrition log"}), 200
+
     if request.method == "DELETE":
         data = request.get_json()
         patient_id = get_jwt_identity()
-        log_id = data.get('log_id', None)
-        if not log_id:
-            return jsonify({"msg": "Missing log_id"}), 400
+
+        if not patient_id:
+            return jsonify({"msg": "Missing patient_id"}), 400
+
+        mandatory_fields = ['id']
+        for field in mandatory_fields:
+            if field not in data:
+                return jsonify({"msg": f"Missing {field}"}), 400
+
         success = delete_nutrition_log_by_id(mydb, patient_id, log_id)
+
         if not success:
             return jsonify({"msg": "An error occurred while deleting nutrition log"}), 500
         return jsonify({"msg": "Successfully deleted nutrition log"}), 200
