@@ -15,14 +15,41 @@ db = mysql.connector.connect(
 )
 
 # Test Setup
-def setup_log(patient_id=2, currDate=str(date.today()), data=None):
+def setup_log(patient_id=2, curr_date=str(date.today()), data=None):
     log_data = {
-        'logs_startdate': currDate,
+        'logs_startdate': curr_date,
         'daysperweek': 7
     }
     if data: log_data.update(data)
     log_id = logs.create_log(db, patient_id, log_data)
-    return log_id, currDate
+    
+    log_date = date.fromisoformat(curr_date)
+    for day in range(1, log_data['daysperweek']+1):
+        exc_data = {
+            "patient_id": patient_id,
+            "log_id": log_id,
+            "day_number_entry": day,
+            "exc_date": log_date,
+        }
+        logs.create_exc_log(db, patient_id, exc_data)
+        
+        training_data = {
+            "patient_id": patient_id,
+            "log_id": log_id,
+            "day_number_entry": day,
+            "date_entry": log_date
+        }
+        logs.create_training_log(db, patient_id, training_data)
+        
+        reflection_data = {
+            'patient_id': patient_id,
+            'log_id': log_id,
+        }
+        logs.create_reflection_log(db, patient_id, reflection_data)
+        
+        log_date += timedelta(days=1)
+    
+    return log_id, curr_date
 
 # Tests
 print("############# LOG TESTS #############")
@@ -120,14 +147,14 @@ test_delete_log_by_id()
 
 def test_create_exc_log():    
     print("### create_exc_log")
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     patient_id = 2
 
     exc_data = {
         "patient_id": patient_id,
         "log_id": log_id,
         "day_number_entry": 1,
-        "exc_date": currDate,
+        "exc_date": curr_date,
         "exc_weight": 22.5,
         "exc_type": "Jog",
         "exc_distance": 2.5
@@ -144,7 +171,7 @@ def test_get_exc_logs_by_id():
     print("### get_exc_logs_by_id")
     # test setup
     patient_id = 2
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     
     num_exc_logs = 3
     for i in range(num_exc_logs):
@@ -152,7 +179,7 @@ def test_get_exc_logs_by_id():
             "patient_id": patient_id,
             "log_id": log_id,
             "day_number_entry": i+1,
-            "exc_date": currDate,
+            "exc_date": curr_date,
             "exc_weight": 22.5,
             "exc_type": "Jog",
             "exc_distance": 2.5
@@ -170,13 +197,13 @@ test_get_exc_logs_by_id()
 
 def test_create_training_log():
     print("### create_training_log")
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     patient_id = 2
     
     data = {
         'patient_id': patient_id,
         'log_id': log_id,
-        'date_entry': currDate,
+        'date_entry': curr_date,
         'day_number_entry': 1
     }
     training_log_id = logs.create_training_log(db, patient_id, data)
@@ -190,14 +217,14 @@ test_create_training_log()
 def test_get_training_logs_by_id():
     print("### get_training_logs_by_id")
     patient_id = 2
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     
     num_training_logs = 3
     for i in range(num_training_logs):
         data = {
             'patient_id': patient_id,
             'log_id': log_id,
-            'date_entry': currDate,
+            'date_entry': curr_date,
             'day_number_entry': i+1
         }
         logs.create_training_log(db, patient_id, data)
@@ -212,7 +239,7 @@ test_get_training_logs_by_id()
 
 def test_create_reflection_log():
     print("### create_reflection_logs")
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     patient_id = 2
 
     reflection_data = {
@@ -231,7 +258,7 @@ test_create_reflection_log()
 def test_get_reflection_logs_by_id():
     print("### get_reflection_logs_by_id")
     patient_id = 2
-    log_id, currDate = setup_log()
+    log_id, curr_date = setup_log()
     
     num_reflection_logs = 3
     for i in range(num_reflection_logs):
@@ -255,13 +282,13 @@ def test_get_day_number_entry_for_app():
     app_data = {
         'created_on_app': True
     }
-    log_id, currDate = setup_log(data=app_data)
+    log_id, curr_date = setup_log(data=app_data)
     patient_id = 2
     exc_data = {
         "patient_id": patient_id,
         "log_id": log_id,
         "day_number_entry": 3,
-        "exc_date": currDate,
+        "exc_date": curr_date,
         "exc_weight": 22.5,
         "exc_type": "Jog",
         "exc_distance": 2.5
@@ -287,9 +314,54 @@ def test_get_daysperweek():
     log_id = logs.create_log(db, patient_id, data)
     result = logs.get_daysperweek(db, patient_id, log_id)
     print(f"result should be {daysperweek}: ", result == daysperweek, result)
-    
     logs.delete_log_by_id(db, patient_id, log_id)
     print("-------------------------")
 test_get_daysperweek()
+
+def test_update_exc_log_by_id():
+    print("### update_exc_log_by_id")
+    daysperweek = 3
+    log_id, curr_date = setup_log(data={'daysperweek': daysperweek})
+    patient_id = 2
+    
+    try {
+        exc_logs = logs.get_exc_logs_by_id(db, patient_id, log_id)
+        exc_ids = [exc_log['id'] for exc_log in exc_logs]
+        print('Number of logs:', len(exc_logs))
+        print(f"initially, each of the {daysperweek} logs should have exc_weight = None:")
+        for i in range(0,daysperweek):
+            print(exc_logs[i]['exc_weight'] is None)
+            if exc_logs[i]['exc_weight'] is not None: raise ValueError("exc_weight should be None")
+        
+        base_data = {
+            'log_id': log_id,
+            'patient_id': patient_id,
+            'exc_date': '2024-07-01',
+            'exc_weight': 1
+        }
+        
+        update_exc_data = [{**base_data, 'day_number_entry': index+1, 'id': exc_id} for index, exc_id in enumerate(exc_ids)]
+        
+        if (isinstance(update_exc_data, list)):
+            for row in update_exc_data:
+                success = logs.update_exc_log_by_id(db, patient_id, row)
+                if success: print("update exc_log: True")
+                if not success: print("update exc_log: False")
+        else:
+            success = logs.update_exc_log_by_id(db, patient_id, update_exc_data)
+            if not success: print("update exc_log: True")
+        
+        new_exc_logs = logs.get_exc_logs_by_id(db, patient_id, log_id)
+        print(f"should return {daysperweek} logs:", len(new_exc_logs) == daysperweek, len(new_exc_logs))
+        print("should have exc_weight in each log:")
+        for i in range(0,daysperweek):
+            print(new_exc_logs[i]['exc_weight'] is not None, new_exc_logs[i]['exc_weight'])
+            if new_exc_logs[i]['exc_weight'] is None: raise ValueError("exc_weight should not be None")
+    }
+    finally {
+        logs.delete_log_by_id(db, patient_id, log_id)
+        print("-------------------------")
+    }
+test_update_exc_log_by_id()
 
 db.close()
