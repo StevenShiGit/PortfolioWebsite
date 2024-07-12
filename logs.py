@@ -258,8 +258,7 @@ def create_exc_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({
-        values_string});"
+    query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
     exc_cursor = db.cursor()
     try:
         exc_cursor.execute("START TRANSACTION")
@@ -284,7 +283,7 @@ def get_exc_logs_by_id(db, patient_id, log_id):
         data = cursor.fetchall()
 
         for row in data:
-            if 'exc_date' in row:
+            if 'exc_date' in row and isinstance(row['exc_date'], date):
                 row['exc_date'] = row['exc_date'].isoformat()
 
         print('get_exc_logs_by_id: ', len(data))
@@ -325,6 +324,7 @@ def update_exc_log_by_id(db, patient_id, data):
         db.commit()
     except Error as e:
         db.rollback()
+        print(str(e)) # TODO: proper logging
         raise DatabaseError("Failed to update exercise log") from e
     finally:
         update_cursor.close()
@@ -342,8 +342,7 @@ def create_training_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({
-        values_string});"
+    query = f"INSERT INTO training_logs ({columns_string}) VALUES ({values_string});"
     training_cursor = db.cursor()
     try:
         training_cursor.execute("START TRANSACTION")
@@ -368,6 +367,7 @@ def get_training_logs_by_id(db, patient_id, log_id):
         data = cursor.fetchall()
 
         for row in data:
+            if isinstance(row['date_entry'], date):
             row['date_entry'] = row['date_entry'].isoformat()
 
         print('get_training_logs_by_id: ', len(data))
@@ -426,8 +426,7 @@ def create_reflection_log(db, patient_id, data):
     params = tuple(data.values())
     values_string = ','.join(["%s" for i in range(len(params))])
 
-    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({
-        values_string});"
+    query = f"INSERT INTO exc_training_reflection_logs ({columns_string}) VALUES ({values_string});"
     reflection_cursor = db.cursor()
     try:
         reflection_cursor.execute("START TRANSACTION")
