@@ -368,7 +368,7 @@ def get_training_logs_by_id(db, patient_id, log_id):
 
         for row in data:
             if isinstance(row['date_entry'], date):
-            row['date_entry'] = row['date_entry'].isoformat()
+                row['date_entry'] = row['date_entry'].isoformat()
 
         print('get_training_logs_by_id: ', len(data))
     except Error as e:
