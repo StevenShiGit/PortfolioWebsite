@@ -634,5 +634,16 @@ def nutrition_logs():
         return jsonify({"msg": "Successfully deleted nutrition log"}), 200
 
 
+@app.route('/get_patients_admin', methods=['GET'])
+@jwt_required()
+def get_patients_admin():
+    claims = get_jwt()
+    if claims['role'] != 'admin':
+        return jsonify({"msg": "Only admins can access this page"}), 403
+    mycursor.execute("SELECT * FROM patients")
+    patients = mycursor.fetchall()
+    return jsonify(patients)
+
+
 if __name__ == '__main__':
     app.run(debug=True)
