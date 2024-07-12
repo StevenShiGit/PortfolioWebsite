@@ -45,6 +45,9 @@ Table logs{
   prescription VARCHAR(255)
   other_comments MEDIUMTEXT
   created_on_app BOOLEAN [NOT NULL, DEFAULT: FALSE]
+  hospital_visit_status VARCHAR(5)
+  final_comments MEDIUMTEXT
+  other_exercise_Name VARCHAR(255)
 }
 
 Table exc_logs {
@@ -67,8 +70,6 @@ Table exc_logs {
   exc_row_comments VARCHAR(255)
   exc_pre_BS INT
   exc_post_BS INT
-  hospital_visit_status VARCHAR(5)
-  final_comments MEDIUMTEXT
 }
 
 Table training_logs{
@@ -101,7 +102,6 @@ Table training_logs{
   biceps_RPE INT
   shoulders_RPE INT
   other_RPE INT
-  other_exercise_Name VARCHAR(255)
 }
     
 Table exc_training_reflection_logs{
@@ -123,4 +123,18 @@ Table exc_training_reflection_logs{
   comments_thursday VARCHAR(255)
   comments_friday VARCHAR(255)
   comments_saturday VARCHAR(255)
+}
+
+Table nutrition_logs{
+  id INT [PRIMARY KEY, INCREMENT]
+  patient_id INT [NOT NULL, ref: > patients.id]
+  date DATE [NOT NULL]
+  food VARCHAR(256) [NOT NULL]
+  calories INT
+  fat FLOAT [NOT NULL]
+  protein FLOAT [NOT NULL]
+  carbs FLOAT [NOT NULL]
+  total_sugar FLOAT [NOT NULL]
+  amount FLOAT [NOT NULL]
+  unit VARCHAR(256) [NOT NULL]
 }
