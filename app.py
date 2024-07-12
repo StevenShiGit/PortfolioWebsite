@@ -25,7 +25,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=2)
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -284,15 +284,15 @@ def log():
                 return jsonify({"msg": f"Missing {field}"}), 400
 
         log_id = create_log(mydb, patient_id, data)
-        currDate = date.fromisoformat(data['logs_startdate'])
-
+        curr_date = date.fromisoformat(data['logs_startdate'])
+        
         # pre-populate logs
         for day in range(1, data['daysperweek']+1):
             exc_data = {
                 "patient_id": patient_id,
                 "log_id": log_id,
                 "day_number_entry": day,
-                "exc_date": currDate,
+                "exc_date": curr_date,
             }
             create_exc_log(mydb, patient_id, exc_data)
 
@@ -300,7 +300,7 @@ def log():
                 "patient_id": patient_id,
                 "log_id": log_id,
                 "day_number_entry": day,
-                "date_entry": currDate
+                "date_entry": curr_date
             }
             create_training_log(mydb, patient_id, training_data)
 
@@ -309,9 +309,9 @@ def log():
                 'log_id': log_id,
             }
             create_reflection_log(mydb, patient_id, reflection_data)
-
-            currDate += timedelta(days=1)
-
+            
+            curr_date += timedelta(days=1)
+        
         return jsonify({"id": log_id}), 201
 
     if request.method == 'PUT':  # updating log
@@ -405,9 +405,14 @@ def exc_log():
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
         data = request.get_json()
-        success = update_exc_log_by_id(mydb, patient_id, data)
-        if not success:
-            return jsonify({"msg": "An error occurred while updating exercise log"}), 500
+        if (isinstance(data, list)):
+            for row in data:
+                success = update_exc_log_by_id(mydb, patient_id, row)
+                if not success: return jsonify({"msg": "An error occurred while updating exercise log"}), 500
+        else:
+            success = update_exc_log_by_id(mydb, patient_id, data)
+            if not success:
+                return jsonify({"msg": "An error occurred while updating exercise log"}), 500
         return jsonify({"msg": "Successfully updated exercise log"}), 200
 
 
