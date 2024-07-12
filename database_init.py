@@ -341,7 +341,6 @@ def create_test_data(connection):
       'protein': 20,
       'carbs': 100,
       'total_sugar': 50,
-      'unit': 1,
       'amount': 1
     }
     create_nutrition_log(connection, test_patient_id, test_nutrition_data)
