@@ -26,7 +26,7 @@ def create_nutrition_log(db, patient_id, data):
             data[metric] = 0
         data[metric] *= data['amount']
     data['patient_id'] = patient_id
-    data['date'] = date.today()
+    data['date'] = str(date.today())
 
     if 'unit' not in data:
         data['unit'] = '1 Serving'
@@ -34,7 +34,7 @@ def create_nutrition_log(db, patient_id, data):
     nutrition_cursor = db.cursor()
 
     try:
-        query = """ INSERT INTO patients 
+        query = """ INSERT INTO nutrition_logs 
                     (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) 
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
@@ -61,7 +61,7 @@ def get_nutrition_logs_by_patient(db, patient_id, where="1=1"):
         data = nutrition_cursor.fetchall()
 
         for row in data:
-            if 'date' in row:
+            if 'date' in row and isinstance(row['date'], date):
                 row['date'] = row['date'].isoformat()
 
     except Error as e:
