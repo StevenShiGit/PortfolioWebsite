@@ -176,8 +176,6 @@ connection = mysql.connector.connect(
 )
 
 # then make the necessary tables
-
-
 def setup_tables(connection):
     cursor = connection.cursor()
     try:
@@ -366,6 +364,6 @@ def create_test_data(connection):
 
 
 # uncomment the line below to create test data!
-create_test_data(connection)
+# create_test_data(connection)
 
 connection.close()
