@@ -10,6 +10,7 @@ from logs import create_log_for_app, get_log_id_for_app, get_daysperweek
 from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id
 from logs import create_training_log, get_training_logs_by_id, update_training_log_by_id
 from logs import create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
+from nutrition import get_food_info_day, get_food_info_week, submit_food_info
 
 from exercise import get_exc_info_day, get_exc_info_week
 
@@ -25,7 +26,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=int(getenv("TOKEN_EXPIRY")))
+# app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -632,6 +633,30 @@ def nutrition_logs():
         if not success:
             return jsonify({"msg": "An error occurred while deleting nutrition log"}), 500
         return jsonify({"msg": "Successfully deleted nutrition log"}), 200
+    
+app.route('/nutrition_info_week', methods=['POST'])
+@jwt_required()
+def f_nutrition_info_week():
+    patient_id = get_jwt_identity()
+    data = request.json
+    return get_food_info_week(data, patient_id)
+
+@app.route('/nutrition_info_day', methods=['POST'])
+@jwt_required()
+def f_nutrition_info_day():
+    patient_id = get_jwt_identity()
+    data = request.json
+    return get_food_info_day(data, patient_id)
+
+@app.route('/submit_nutrition_info', methods=['POST'])
+@jwt_required
+def s_nutrition_info():
+    patient_id = get_jwt_identity()
+    data = request.json
+    date = data.get("date")
+    print(date)
+    submit_food_info(data, patient_id)
+    return "food item submitted!"
 
 
 @app.route('/get_patients_admin', methods=['GET'])

@@ -48,11 +48,12 @@ def select_table(db, table):
 
 
 def clear_all_tables(db):
-    for table in ['admin', 'patients', 'logs', 'exc_logs', 'training_logs', 'exc_training_reflection_logs', 'nutrition_logs']:
+    for table in ['admin', 'patients', 'logs', 'exc_logs', 'training_logs', 'exc_training_reflection_logs']:
         has_entries = select_table(db, table)
         if has_entries: clear_table(db, table)
 
 # queries
-select_table(connection, 'patients')
+select_table(connection, 'logs')
+# clear_all_tables(connection)
 
 connection.close()
