@@ -1,15 +1,17 @@
 from flask import Flask, request, jsonify, session, flash, redirect, url_for, render_template
 from flask_bcrypt import Bcrypt, generate_password_hash, check_password_hash
-from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import JWTManager, create_access_token, create_refresh_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date, datetime
 
-from logs import create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id
-from logs import create_log_for_app, get_log_id_for_app, get_daysperweek
-from logs import create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id
-from logs import create_training_log, get_training_logs_by_id, update_training_log_by_id
-from logs import create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
+from logs import (
+    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id,
+    create_log_for_app, get_log_id_for_app, get_daysperweek,
+    create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
+    create_training_log, get_training_logs_by_id, update_training_log_by_id,
+    create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
+)
 
 from exercise import get_exc_info_day, get_exc_info_week
 
@@ -25,7 +27,8 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=2)
+app.config["JWT_REFRESH_TOKEN_EXPIRES"] = timedelta(days=30)
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -49,6 +52,39 @@ def handle_database_error(error):
 @app.route('/')
 def index():
     return 'Welcome to the Flask App!'
+
+
+# Custom response for expired tokens
+@jwt.expired_token_loader
+def expired_token_callback(header, expired_token):
+    print('Token is expired!')
+    return jsonify({
+        'status': 401,
+        'sub_status': 42,
+        'message': f'The token has expired'
+    }), 401
+
+
+# Custom response for invalid tokens
+@jwt.invalid_token_loader
+def invalid_token_callback(error):
+    print('User token is invalid!')
+    return jsonify({
+        'status': 422,
+        'sub_status': 42,
+        'message': 'Invalid token'
+    }), 422
+
+
+# Custom response for unauthorized access
+@jwt.unauthorized_loader
+def unauthorized_callback(error):
+    print('User is unauthorized to access this')
+    return jsonify({
+        'status': 401,
+        'sub_status': 42,
+        'message': 'Missing authorization header'
+    }), 401
 
 
 @app.route('/register', methods=['POST'])
@@ -187,8 +223,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -331,10 +366,10 @@ def log():
 
         log = get_log_by_id(mydb, patient_id, logs_ID)
         if not log:
-            return jsonify({"msg": f"Log with id {log_id} not found"}), 404
+            return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
 
-        delete_log_by_id(mydb, patient_id, log_id)
-        return jsonify({"msg": f"Successfully deleted log {log_id}"}), 200
+        delete_log_by_id(mydb, patient_id, logs_ID)
+        return jsonify({"msg": f"Successfully deleted log {logs_ID}"}), 200
 
 
 @app.route('/logs')
