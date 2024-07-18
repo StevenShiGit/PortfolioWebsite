@@ -17,18 +17,20 @@ from exercise import get_exc_info_day, get_exc_info_week
 from nutrition import get_food_info_day, get_food_info_week, submit_food_info
 
 # not sure if last one is ever used
-from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_nutrition_log_by_id
+from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_weekly_totals, insert_user_created_food
+
 from database_error import DatabaseError
 
 from dotenv import load_dotenv
 from os import getenv
-
+import json
 load_dotenv()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
+    hours=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -223,7 +225,8 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {
+                        set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -320,7 +323,7 @@ def log():
 
         log_id = create_log(mydb, patient_id, data)
         curr_date = date.fromisoformat(data['logs_startdate'])
-        
+
         # pre-populate logs
         for day in range(1, data['daysperweek']+1):
             exc_data = {
@@ -344,9 +347,9 @@ def log():
                 'log_id': log_id,
             }
             create_reflection_log(mydb, patient_id, reflection_data)
-            
+
             curr_date += timedelta(days=1)
-        
+
         return jsonify({"id": log_id}), 201
 
     if request.method == 'PUT':  # updating log
@@ -443,7 +446,8 @@ def exc_log():
         if (isinstance(data, list)):
             for row in data:
                 success = update_exc_log_by_id(mydb, patient_id, row)
-                if not success: return jsonify({"msg": "An error occurred while updating exercise log"}), 500
+                if not success:
+                    return jsonify({"msg": "An error occurred while updating exercise log"}), 500
         else:
             success = update_exc_log_by_id(mydb, patient_id, data)
             if not success:
@@ -571,10 +575,12 @@ def get_weekly_exc_info():
 def get_food_list():
     # Get the search parameter from the query string
     search_query = request.args.get('search', '')
-    query = "SELECT * FROM food WHERE food_description LIKE %s"
-    # Construct the LIKE pattern to search for similar names
+    show_user_created = request.args.get('show_user_created', '')
+    if show_user_created == 'false':
+        query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s AND created_by_user = False LIMIT 7"
+    else:
+        query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s LIMIT 7"
     like_pattern = f"%{search_query}%"
-
     try:
         mycursor.execute(query, (like_pattern,))
         foods = mycursor.fetchall()
@@ -595,33 +601,58 @@ def get_food_nutrient_info():
     query = "SELECT * FROM food_nutrient_info WHERE food_code = %s"
     mycursor.execute(query, (food_code,))
     nutrient_info = mycursor.fetchone()
+
+    if "serving_sizes" in nutrient_info:
+        nutrient_info["serving_sizes"] = json.loads(
+            nutrient_info["serving_sizes"])
     return jsonify(nutrient_info)
 
 
 @app.route('/nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
 @jwt_required()
 def nutrition_logs():
-    claims = get_jwt()
     if request.method == "GET":
         patient_id = get_jwt_identity()
-
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
-        logs = get_nutrition_logs_by_patient(mydb, patient_id)
+        date = request.args.get('date')
+        if not date:
+            return jsonify({"msg": "Missing date"}), 400
 
-        if not logs:
-            return jsonify({"msg": "An error occurred while getting nutrition logs"}), 500
+        # Corrected from data['date'] to date
+        parsed_date = datetime.strptime(date, '%Y-%m-%d')
+        sql_date = parsed_date.strftime('%Y-%m-%d')
+        # Handling 'weekly' as a query parameter
+        weekly = request.args.get('weekly', 'false').lower() == 'true'
+        if weekly:
+            week_start = parsed_date - timedelta(days=parsed_date.weekday())
+            week_end = week_start + timedelta(days=6)
+            week_start_sql = week_start.strftime('%Y-%m-%d')
+            week_end_sql = week_end.strftime('%Y-%m-%d')
 
-        return jsonify({"data": logs}), 200
+            weekly_totals = get_weekly_totals(
+                mydb, patient_id, week_start_sql, week_end_sql)
+
+            if not weekly_totals:
+                return jsonify({"msg": "An error occurred while getting weekly totals"}), 500
+
+            return jsonify({"weekly_totals": weekly_totals}), 200
+        else:
+            logs = get_nutrition_logs_by_patient(
+                mydb, patient_id, f"date = '{sql_date}'")
+
+            return jsonify({"data": logs}), 200
+
     if request.method == "POST":
         data = request.get_json()
+        print(data)
         patient_id = get_jwt_identity()
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
-        mandatory_fields = ['food', 'amount']
+        mandatory_fields = ['food', 'nutrient_values', 'amount']
         for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
@@ -630,7 +661,12 @@ def nutrition_logs():
         log_id = create_nutrition_log(mydb, patient_id, data)
         if not log_id:
             return jsonify({"msg": "An error occurred while creating nutrition log"}), 500
-        return jsonify({"id": log_id}), 201
+
+        if "created_by_user" in data and data["created_by_user"]:
+            new_food_id = insert_user_created_food(mydb, data)
+            return jsonify({"log_id": log_id, "new_food_id": new_food_id}), 201
+
+        return jsonify({"log_id": log_id}), 201
 
     if request.method == "PUT":
         data = request.get_json()
@@ -651,29 +687,33 @@ def nutrition_logs():
         return jsonify({"msg": "Successfully updated nutrition log"}), 200
 
     if request.method == "DELETE":
-        data = request.get_json()
+        log_id = request.args.get('id', None)
+
+        print(log_id)
         patient_id = get_jwt_identity()
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
-        mandatory_fields = ['id']
-        for field in mandatory_fields:
-            if field not in data:
-                return jsonify({"msg": f"Missing {field}"}), 400
+        if not log_id:
+            return jsonify({"msg": "Missing id"}), 400
 
         success = delete_nutrition_log_by_id(mydb, patient_id, log_id)
 
         if not success:
             return jsonify({"msg": "An error occurred while deleting nutrition log"}), 500
         return jsonify({"msg": "Successfully deleted nutrition log"}), 200
-    
+
+
 app.route('/nutrition_info_week', methods=['POST'])
+
+
 @jwt_required()
 def f_nutrition_info_week():
     patient_id = get_jwt_identity()
     data = request.json
     return get_food_info_week(data, patient_id)
+
 
 @app.route('/nutrition_info_day', methods=['POST'])
 @jwt_required()
@@ -681,6 +721,7 @@ def f_nutrition_info_day():
     patient_id = get_jwt_identity()
     data = request.json
     return get_food_info_day(data, patient_id)
+
 
 @app.route('/submit_nutrition_info', methods=['POST'])
 @jwt_required

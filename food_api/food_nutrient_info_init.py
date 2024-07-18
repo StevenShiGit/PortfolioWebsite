@@ -78,7 +78,9 @@ CREATE TABLE IF NOT EXISTS food_nutrient_info (
     protein FLOAT,
     carbs FLOAT,
     total_sugar FLOAT,
-    serving_sizes TEXT
+    serving_sizes TEXT,
+    created_by_user BOOLEAN DEFAULT 0, 
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )
 """)
 

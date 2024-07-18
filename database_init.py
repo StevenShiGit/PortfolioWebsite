@@ -176,6 +176,8 @@ connection = mysql.connector.connect(
 )
 
 # then make the necessary tables
+
+
 def setup_tables(connection):
     cursor = connection.cursor()
     try:
@@ -186,6 +188,8 @@ def setup_tables(connection):
         print(str(e))
     finally:
         cursor.close()
+
+
 # uncomment the line below to run database setup!
 # setup_tables(connection)
 
@@ -200,6 +204,8 @@ def setup_fk_constraints(connection):
         print(str(e))
     finally:
         cursor.close()
+
+
 # uncomment the line below to run foreign key constraint setup!
 # setup_fk_constraints(connection)
 
