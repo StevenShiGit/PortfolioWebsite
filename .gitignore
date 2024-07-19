@@ -1,5 +1,5 @@
 .env
-dbml-error.log
+*.log
 venv/
 __pycache__/
 test.py
