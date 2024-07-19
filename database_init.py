@@ -176,6 +176,8 @@ connection = mysql.connector.connect(
 )
 
 # then make the necessary tables
+
+
 def setup_tables(connection):
     cursor = connection.cursor()
     try:
@@ -186,6 +188,8 @@ def setup_tables(connection):
         print(str(e))
     finally:
         cursor.close()
+
+
 # uncomment the line below to run database setup!
 # setup_tables(connection)
 
@@ -200,6 +204,8 @@ def setup_fk_constraints(connection):
         print(str(e))
     finally:
         cursor.close()
+
+
 # uncomment the line below to run foreign key constraint setup!
 # setup_fk_constraints(connection)
 
@@ -273,8 +279,8 @@ def create_test_data(connection):
                 'exc_duration': '60',
                 'exc_resting_hr': '60',
                 'exc_active_hr': '100',
-                'exc_resting_bp': '120 / 80',
-                'exc_active_bp': '140 / 90',
+                'exc_resting_bp': '120/80',
+                'exc_active_bp': '140/90',
                 'exc_RPE': '8',
                 'exc_RTC': 'Yes',
                 'exc_row_comments': 'It was fun',
