@@ -15,7 +15,7 @@ def get_food_info_week(data, patient_id):
     week_start = now + datetime.timedelta(days = -now.weekday())
     first_day = week_start.strftime("%Y-%m-%d")
     print(first_day)
-    sql = "SELECT * FROM nutrition WHERE patient_id = %s AND date between %s AND %s"
+    sql = "SELECT * FROM nutrition_logs WHERE patient_id = %s AND date between %s AND %s"
     values = [patient_id, first_day, today]
     cursor.execute(sql, values)
     results = cursor.fetchall()
@@ -32,7 +32,7 @@ def get_food_info_day(data, patient_id):
     )
    
     cursor = conn.cursor()
-    sql = "SELECT * FROM nutrition WHERE patient_id = %s AND date = %s"
+    sql = "SELECT * FROM nutrition_logs WHERE patient_id = %s AND date = %s"
     values = [patient_id, data["date"]]
     cursor.execute(sql, values)
     results = cursor.fetchall()
@@ -50,8 +50,8 @@ def submit_food_info(data, patient_id):
     )
 
     cursor = conn.cursor()
-    sql = "INSERT INTO nutrition (patient_id, date, food, calories, fat, protein, carbs, amount, unit) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
-    values = [patient_id, data["date"], data["food"], data["calories"], data["fat"], data["protein"], data["carbs"], data["amount"], data["unit"]]
+    sql = "INSERT INTO nutrition_logs (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+    values = [patient_id, data["date"], data["food"], data["calories"], data["fat"], data["protein"], data["carbs"], data["total_sugar"], data["amount"], data["unit"]]
     cursor.execute(sql, values)
     conn.commit()
     cursor.close()

@@ -683,12 +683,13 @@ def f_nutrition_info_day():
     return get_food_info_day(data, patient_id)
 
 @app.route('/submit_nutrition_info', methods=['POST'])
-@jwt_required
+@jwt_required()
 def s_nutrition_info():
     patient_id = get_jwt_identity()
     data = request.json
     date = data.get("date")
     print(date)
+    print(data["total_sugar"])
     submit_food_info(data, patient_id)
     return "food item submitted!"
 

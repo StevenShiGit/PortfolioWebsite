@@ -53,7 +53,16 @@ def clear_all_tables(db):
         if has_entries: clear_table(db, table)
 
 # queries
-select_table(connection, 'logs')
+# select_table(connection, 'exc_logs')
 # clear_all_tables(connection)
+# cursor = connection.cursor()
+# cursor.execute("START TRANSACTION")
+# cursor.execute("UPDATE exc_logs SET exc_resting_bp = '120/80'")
+# cursor.fetchall()
+# cursor.execute("UPDATE exc_logs SET exc_active_bp = '120/80'")
+# cursor.fetchall()
+# connection.commit()
+
+# select_table(connection, 'exc_logs')
 
 connection.close()
