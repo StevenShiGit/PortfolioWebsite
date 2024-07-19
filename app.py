@@ -6,7 +6,7 @@ import mysql.connector
 from datetime import timedelta, date, datetime
 
 from logs import (
-    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id,
+    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses,
     create_log_for_app, get_log_id_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
     create_training_log, get_training_logs_by_id, update_training_log_by_id,
@@ -29,8 +29,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
-    hours=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -143,6 +142,7 @@ def login():
         if user and bcrypt.check_password_hash(user['password'], password):
             access_token = create_access_token(
                 identity=user['id'], additional_claims={"role": "patient"})
+            update_log_statuses(mydb, user['id']) # update log statuses before user logs in
             return jsonify(access_token=access_token), 200
 
         return jsonify({"msg": "Invalid email or password"}), 401

@@ -495,3 +495,19 @@ def update_reflection_log_by_id(db, patient_id, data):
         update_cursor.close()
 
     return True
+
+
+def update_log_statuses(db, patient_id):
+    update_cursor = db.cursor(dictionary=True)
+    try:
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, str(date.today())))
+        logs_to_update = update_cursor.fetchall()
+        update_cursor.execute("START TRANSACTION;")
+        for log in logs_to_update:
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Inaccessible' WHERE logs_ID = %s;", (log['logs_ID'],))
+        db.commit()
+    except Error as e:
+        db.rollback()
+        raise DatabaseError(f"Failed to update log_STATUS for patient {patient_id}'s logs") from e
+    finally:
+        update_cursor.close()
