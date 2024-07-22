@@ -1,7 +1,7 @@
 from datetime import timedelta, date
 from mysql.connector import Error
 from database_error import DatabaseError
-
+from logger_config import logger
 
 def get_admin_id_from_username(db, username):
     admin_cursor = db.cursor(dictionary=True)
@@ -11,7 +11,8 @@ def get_admin_id_from_username(db, username):
             "SELECT id FROM admin WHERE username = %s", (username,))
         row = admin_cursor.fetchone()
     except Error as e:
-        raise DatabaseError("Failed to get admin username") from e
+        logger.error("Something went wrong while getting admin username: %s", e)
+        raise DatabaseError("Something went wrong while getting admin username") from e
     finally:
         admin_cursor.close()
 
@@ -77,7 +78,8 @@ def get_day_number_entry_for_app(db, patient_id, log_id):
         row = cursor.fetchone()
         new_day_number = row['day_number_entry'] + 1 if row else 1
     except Error as e:
-        raise DatabaseError("Failed to get day number entry") from e
+        logger.error("Something went wrong while getting day number entry: %s", e)
+        raise DatabaseError("Something went wrong while getting day number entry") from e
     finally:
         cursor.close()
     return new_day_number
@@ -116,7 +118,8 @@ def create_log(db, patient_id, data):
         log_id = log_cursor.lastrowid
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to create log") from e
+        logger.error("Something went wrong while creating log: %s", e)
+        raise DatabaseError("Something went wrong while creating log") from e
     finally:
         log_cursor.close()
 
@@ -131,7 +134,8 @@ def create_log(db, patient_id, data):
                 db.commit()
             except Error as e:
                 db.rollback()
-                raise DatabaseError("Failed to get admin username") from e
+                logger.error("Something went wrong while getting admin username: %s", e)
+                raise DatabaseError("Something went wrong while getting admin username") from e
             finally:
                 admin_cursor.close()
 
@@ -150,9 +154,10 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
             row['logs_startdate'] = row['logs_startdate'].isoformat()
             row['logs_enddate'] = row['logs_enddate'].isoformat()
 
-        print('get logs by patient: ', len(data))
+        logger.info('get_logs_by_patient returns %s logs', len(data))
     except Error as e:
-        raise DatabaseError("Failed to get logs") from e
+        logger.error("Something went wrong while getting logs: %s", e)
+        raise DatabaseError("Something went wrong while getting logs") from e
     finally:
         cursor.close()
     return data
@@ -167,7 +172,7 @@ def update_log_by_id(db, patient_id, data):
     # Ensure 'log_id' is provided for the update
     logs_ID = data.pop('logs_ID', None)
     if logs_ID is None or patient_id is None:
-        print("No log_id or patient_id provided for update")
+        print('No log_id or patient_id provided for update')
         return False
 
     update_parts = []
@@ -224,8 +229,8 @@ def update_log_by_id(db, patient_id, data):
         update_cursor.execute(update_query, tuple(update_params))
         db.commit()
     except Error as e:
-        print(f"Something went wrong while updating the log: {e}")
         db.rollback()
+        logger.error("Something went wrong while updating the log: %s", e)
         return False, e
     finally:
         update_cursor.close()
@@ -242,7 +247,8 @@ def delete_log_by_id(db, patient_id, log_id):
         return
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to delete log") from e
+        logger.error("Something went wrong while deleting the log: %s", e)
+        raise DatabaseError("Something went wrong while deleting the log") from e
     finally:
         log_cursor.close()
     return
@@ -269,7 +275,8 @@ def create_exc_log(db, patient_id, data):
         exc_log_id = exc_cursor.lastrowid
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to create exercise log") from e
+        logger.error("Something went wrong while creating exercise log: %s", e)
+        raise DatabaseError("Something went wrong while creating exercise log") from e
     finally:
         exc_cursor.close()
 
@@ -288,10 +295,11 @@ def get_exc_logs_by_id(db, patient_id, log_id):
             if 'exc_date' in row and isinstance(row['exc_date'], date):
                 row['exc_date'] = row['exc_date'].isoformat()
 
-        print('get_exc_logs_by_id: ', len(data))
+        logger.info('get_exc_logs_by_id returns %s exc_logs', len(data))
     except Error as e:
+        logger.error("Something went wrong while getting exercise logs for log %s: %s", log_id, e)
         raise DatabaseError(
-            f"Failed to get exercise logs for log {log_id}") from e
+            f"Something went wrong while getting exercise logs for log {log_id}") from e
     finally:
         cursor.close()
     return data
@@ -326,8 +334,8 @@ def update_exc_log_by_id(db, patient_id, data):
         db.commit()
     except Error as e:
         db.rollback()
-        print(str(e)) # TODO: proper logging
-        raise DatabaseError("Failed to update exercise log") from e
+        logger.error("Something went wrong while updating exercise log: %s", e)
+        raise DatabaseError("Something went wrong while updating exercise log") from e
     finally:
         update_cursor.close()
 
@@ -353,7 +361,8 @@ def create_training_log(db, patient_id, data):
         training_log_id = training_cursor.lastrowid
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to create training log") from e
+        logger.error("Something went wrong while creating training log: %s", e)
+        raise DatabaseError("Something went wrong while creating training log") from e
     finally:
         training_cursor.close()
 
@@ -372,10 +381,11 @@ def get_training_logs_by_id(db, patient_id, log_id):
             if isinstance(row['date_entry'], date):
                 row['date_entry'] = row['date_entry'].isoformat()
 
-        print('get_training_logs_by_id: ', len(data))
+        logger.info('get_training_logs_by_id returns %s training_logs', len(data))
     except Error as e:
+        logger.error("Something went wrong while getting training logs for log %s: %s", log_id, e)
         raise DatabaseError(
-            f"Failed to get training logs for log {log_id}") from e
+            f"Something went wrong while getting training logs for log {log_id}") from e
     finally:
         cursor.close()
     return data
@@ -399,7 +409,7 @@ def update_training_log_by_id(db, patient_id, data):
         print("No data provided for update")
         return False
 
-    update_query = "UPDATE exc_logs SET " + \
+    update_query = "UPDATE training_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
 
@@ -411,8 +421,9 @@ def update_training_log_by_id(db, patient_id, data):
         db.commit()
     except Error as e:
         db.rollback()
+        logger.error("Something went wrong while updating training log %s", e)
         raise DatabaseError(
-            f"Failed to update training logs for log {id}") from e
+            f"Something went wrong while updating training logs for log {id}") from e
     finally:
         update_cursor.close()
     return True
@@ -437,7 +448,8 @@ def create_reflection_log(db, patient_id, data):
         reflection_log_id = reflection_cursor.lastrowid
     except Error as e:
         db.rollback()
-        raise DatabaseError("Failed to create reflection log") from e
+        logger.error("Something went wrong while creating reflection log: %s", e)
+        raise DatabaseError("Something went wrong while creating reflection log") from e
     finally:
         reflection_cursor.close()
 
@@ -451,10 +463,11 @@ def get_reflection_logs_by_id(db, patient_id, log_id):
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
-        print('get_reflection_logs_by_id: ', len(data))
+        logger.info('get_reflection_logs_by_id returns %s logs', len(data))
     except Error as e:
+        logger.error("Something went wrong while getting reflection logs for log %s: %s", log_id, e)
         raise DatabaseError(
-            f"Failed to get reflection logs for log {log_id}") from e
+            f"Something went wrong while getting reflection logs for log {log_id}") from e
         return False
     finally:
         cursor.close()
@@ -479,7 +492,7 @@ def update_reflection_log_by_id(db, patient_id, data):
         print("No data provided for update")
         return False
 
-    update_query = "UPDATE exc_logs SET " + \
+    update_query = "UPDATE exc_training_reflection_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
 
@@ -491,9 +504,27 @@ def update_reflection_log_by_id(db, patient_id, data):
         db.commit()
     except Error as e:
         db.rollback()
-        raise DatabaseError(f"Failed to get update reflection log") from e
+        logger.error("Something went wrong while updating reflection log: %s", e)
+        raise DatabaseError(f"Something went wrong while updating reflection log") from e
         return False
     finally:
         update_cursor.close()
 
     return True
+
+
+def update_log_statuses(db, patient_id):
+    update_cursor = db.cursor(dictionary=True)
+    try:
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, str(date.today())))
+        logs_to_update = update_cursor.fetchall()
+        update_cursor.execute("START TRANSACTION;")
+        for log in logs_to_update:
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Inaccessible' WHERE logs_ID = %s;", (log['logs_ID'],))
+        db.commit()
+    except Error as e:
+        db.rollback()
+        logger.error("Something went wrong while updating log_STATUS for patient %s's logs: %s", patient_id, e)
+        raise DatabaseError(f"Something went wrong while updating log_STATUS for patient {patient_id}'s logs") from e
+    finally:
+        update_cursor.close()

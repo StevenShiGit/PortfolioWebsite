@@ -4,9 +4,10 @@ from flask_jwt_extended import JWTManager, create_access_token, create_refresh_t
 from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date, datetime
+from logger_config import logger
 
 from logs import (
-    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id,
+    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses,
     create_log_for_app, get_log_id_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
     create_training_log, get_training_logs_by_id, update_training_log_by_id,
@@ -29,8 +30,7 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
-    hours=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -59,7 +59,7 @@ def index():
 # Custom response for expired tokens
 @jwt.expired_token_loader
 def expired_token_callback(header, expired_token):
-    print('Token is expired!')
+    logger.info('User token is expired! Header: %s', header)
     return jsonify({
         'status': 401,
         'sub_status': 42,
@@ -70,7 +70,7 @@ def expired_token_callback(header, expired_token):
 # Custom response for invalid tokens
 @jwt.invalid_token_loader
 def invalid_token_callback(error):
-    print('User token is invalid!')
+    logger.info('User token is invalid: %s', error)
     return jsonify({
         'status': 422,
         'sub_status': 42,
@@ -81,7 +81,7 @@ def invalid_token_callback(error):
 # Custom response for unauthorized access
 @jwt.unauthorized_loader
 def unauthorized_callback(error):
-    print('User is unauthorized to access this')
+    logger.info('User is unauthorized to access this: %s', error)
     return jsonify({
         'status': 401,
         'sub_status': 42,
@@ -143,6 +143,7 @@ def login():
         if user and bcrypt.check_password_hash(user['password'], password):
             access_token = create_access_token(
                 identity=user['id'], additional_claims={"role": "patient"})
+            update_log_statuses(mydb, user['id']) # update log statuses before user logs in
             return jsonify(access_token=access_token), 200
 
         return jsonify({"msg": "Invalid email or password"}), 401
@@ -174,7 +175,7 @@ def dashboard():
     user = mycursor.fetchone()
 
     if user:
-        print(user)
+        logger.info('USER FOUND: %s', user)
         return jsonify({"first_name": user['first_name'], "last_name": user['last_name']}), 200
 
     return jsonify({"msg": "User not found"}), 404
@@ -204,7 +205,6 @@ def modify_profile():
             return jsonify(user_data), 200
         if request.method == 'POST':
             data = request.get_json()
-            print(data)
             update_fields = ['first_name', 'last_name',
                              'email_address', 'phone_number', 'address', 'postal_code', 'healthcard_number',
                              'birth_date', 'gender', 'biography']
@@ -217,7 +217,6 @@ def modify_profile():
             if 'birth_date' in update_data:
                 update_data['birth_date'] = datetime.strptime(
                     update_data['birth_date'], '%Y-%m-%d').date()
-                print(update_data)
             # Construct the SQL update statement dynamically based on the data provided
             set_clause = ', '.join(
                 [f"{key} = %s" for key in update_data.keys()])
@@ -499,9 +498,15 @@ def training_log():
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
         data = request.get_json()
-        success = update_training_log_by_id(mydb, patient_id, data)
-        if not success:
-            return jsonify({"msg": "An error occurred while updating training logs"}), 500
+        if (isinstance(data, list)):
+            for row in data:
+                success = update_training_log_by_id(mydb, patient_id, row)
+                if not success: return jsonify({"msg": "An error occurred while updating training logs"}), 500
+        else:
+            success = update_training_log_by_id(mydb, patient_id, data)
+            if not success:
+                return jsonify({"msg": "An error occurred while updating training log"}), 500
+        
         return jsonify({"msg": "Successfully updated training log"}), 200
 
 
@@ -559,7 +564,6 @@ def get_daily_exc_info():
     data = request.json
     date = data.get("date")
     results = get_exc_info_day(mydb, patient_id, date)
-    print(results)
     return (results)
 
 
@@ -572,14 +576,12 @@ def get_weekly_exc_info():
     log_id = 1
     print(log_id)
     results = get_exc_info_week(mydb, log_id, patient_id)
-    print(results)
     return (results)
 
 
 @app.route('/food_list', methods=['GET'])
 @jwt_required()
 def get_food_list():
-    # Get the search parameter from the query string
     search_query = request.args.get('search', '')
     show_user_created = request.args.get('show_user_created', '')
     if show_user_created == 'false':
@@ -592,12 +594,8 @@ def get_food_list():
         foods = mycursor.fetchall()
         return jsonify(foods)
     except Exception as e:
-        print(f"Error fetching food data: {e}")
-        return jsonify({"error": str(e)}), 500
-
-    # mycursor.execute(query, (like_pattern,))
-    # foods = mycursor.fetchall()
-    # return jsonify(foods)
+        logger.error("ERROR at /food_list fetching food data: %s", e)
+        raise DatabaseError("ERROR at /food_list fetching food data") from e
 
 
 @app.route('/food_nutrient_info', methods=['GET'])
@@ -735,8 +733,6 @@ def s_nutrition_info():
     patient_id = get_jwt_identity()
     data = request.json
     date = data.get("date")
-    print(date)
-    print(data["total_sugar"])
     submit_food_info(data, patient_id)
     return "food item submitted!"
 
