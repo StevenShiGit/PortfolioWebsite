@@ -259,6 +259,8 @@ def create_exc_log(db, patient_id, data):
     values_string = ','.join(["%s" for i in range(len(params))])
 
     query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
+    print(query)
+    print(params)
     exc_cursor = db.cursor()
     try:
         exc_cursor.execute("START TRANSACTION")

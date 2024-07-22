@@ -402,15 +402,19 @@ def exc_log():
             return jsonify({"msg": "Missing patient_id"}), 400
 
         # logic so that app does not need to supply "log_id" or "day_number_entry" as input
-        created_by_app = data.pop('created_by_app', False)
-        if created_by_app:
+        created_on_app = data.pop('created_on_app', False)
+        if created_on_app:
+            print("made it to created_on_app")
             log_id = get_log_id_for_app(mydb, patient_id)
             daysperweek = get_daysperweek(mydb, patient_id, log_id)
             currentDayNumber = get_day_number_entry_for_app(
                 mydb, patient_id, log_id)
+            print(log_id, daysperweek,currentDayNumber)
             if currentDayNumber > daysperweek:
+                print("made it to currentDayNumber > daysperweek")
                 log_id = create_log_for_app(mydb, patient_id)
                 currentDayNumber = 1
+                print(log_id)
             data['log_id'] = log_id
             data['day_number_entry'] = currentDayNumber
 
@@ -564,7 +568,9 @@ def get_daily_exc_info():
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
-    log_id = get_log_id_for_app(mydb, patient_id)
+    # log_id = get_log_id_for_app(mydb, patient_id)
+    log_id = 1
+    print(log_id)
     results = get_exc_info_week(mydb, log_id, patient_id)
     print(results)
     return (results)
