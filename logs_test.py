@@ -39,15 +39,11 @@ def setup_log(patient_id=test_patient_id, curr_date=str(date.today()), data=None
     if not create_sub_logs:
         return log_id
     
-    """
-    exc_data = {
-        "patient_id": patient_id,
-        "log_id": log_id,
-        "day_number_entry": day,
-        "exc_date": log_date,
+    reflection_data = {
+        'patient_id': patient_id,
+        'log_id': log_id,
     }
-    
-    """
+    logs.create_reflection_log(db, patient_id, reflection_data)
     
     log_date = date.fromisoformat(curr_date)
     for day in range(1, log_data['daysperweek']+1):
@@ -66,12 +62,6 @@ def setup_log(patient_id=test_patient_id, curr_date=str(date.today()), data=None
             "date_entry": log_date
         }
         logs.create_training_log(db, patient_id, training_data)
-
-        reflection_data = {
-            'patient_id': patient_id,
-            'log_id': log_id,
-        }
-        logs.create_reflection_log(db, patient_id, reflection_data)
 
         log_date += timedelta(days=1)
 

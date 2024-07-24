@@ -456,14 +456,14 @@ def create_reflection_log(db, patient_id, data):
     return reflection_log_id
 
 
-def get_reflection_logs_by_id(db, patient_id, log_id):
+def get_reflection_log_by_id(db, patient_id, log_id):
     data = []
-    query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s;"
+    query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s LIMIT 1;"
     try:
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
-        data = cursor.fetchall()
-        logger.info('get_reflection_logs_by_id returns %s logs', len(data))
+        data = cursor.fetchone()
+        logger.info('get_reflection_log_by_id returns log %s', data)
     except Error as e:
         logger.error("Something went wrong while getting reflection logs for log %s: %s", log_id, e)
         raise DatabaseError(
@@ -528,3 +528,25 @@ def update_log_statuses(db, patient_id):
         raise DatabaseError(f"Something went wrong while updating log_STATUS for patient {patient_id}'s logs") from e
     finally:
         update_cursor.close()
+
+
+def update_other_exercise(db, patient_id, data):
+    print('###### made it to update_other_exercise')
+    logs_ID = data.get('logs_ID')
+    exercise = data.get('exercise')
+    
+    print(logs_ID, exercise)
+    
+    cursor = db.cursor()
+    try:
+        cursor.execute("START TRANSACTION;")
+        cursor.execute("UPDATE logs SET other_exercise_Name = %s WHERE patient_id = %s AND logs_ID = %s;", (exercise, patient_id, logs_ID))
+        db.commit()
+    except Error as e:
+        db.rollback()
+        logger.error("Something went wrong while adding other exercise: %s", e)
+        raise DatabaseError("Something went wrong while adding other exercise") from e
+    finally:
+        cursor.close()
+    print('###### made it to end of update_other_exercise')
+    return

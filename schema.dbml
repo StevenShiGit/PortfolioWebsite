@@ -53,7 +53,6 @@ Table logs{
 Table exc_logs {
   id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
-  admin_id INT [ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
   day_number_entry INT [NOT NULL]
   exc_date DATE
@@ -75,7 +74,6 @@ Table exc_logs {
 Table training_logs{
   id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
-  admin_id INT [ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
   day_number_entry INT [NOT NULL]
   date_entry DATE
@@ -91,12 +89,14 @@ Table training_logs{
   upperthigh_reps INT
   chest_reps INT
   calf_reps INT
+  triceps_reps INT
   back_reps INT
   biceps_reps INT
   shoulders_reps INT
   other_reps INT
   upperthigh_RPE INT
   chest_RPE INT
+  calf_RPE INT
   triceps_RPE INT
   back_RPE INT
   biceps_RPE INT
@@ -107,7 +107,6 @@ Table training_logs{
 Table exc_training_reflection_logs{
   id INT [INCREMENT, PRIMARY KEY]
   log_id INT [NOT NULL, ref: > logs.logs_ID] // join to get [logs_STATUS], created_on_app
-  admin_id INT [ref: > admin.id] // join to get username
   patient_id INT [NOT NULL, ref: > patients.id] // join to get first_name, last_name, healthcard_number
   check_sunday BOOLEAN
   check_monday BOOLEAN

@@ -11,8 +11,8 @@ from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses,
     create_log_for_app, get_log_id_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
-    create_training_log, get_training_logs_by_id, update_training_log_by_id,
-    create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
+    create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
+    create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
 )
 
 from exercise import get_exc_info_day, get_exc_info_week
@@ -312,13 +312,13 @@ def log():
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
         exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
         training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
-        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
+        reflection_log = get_reflection_log_by_id(mydb, patient_id, logs_ID)
 
         return jsonify({
             "log": log,
             "exc_logs": exc_logs,
             "training_logs": training_logs,
-            "reflection_logs": reflection_logs
+            "reflection_log": reflection_log
         }), 200
 
     data = request.get_json()
@@ -470,6 +470,24 @@ def exc_log():
                 return jsonify({"msg": "An error occurred while updating exercise log"}), 500
         return jsonify({"msg": "Successfully updated exercise log"}), 200
 
+
+@app.route('/other_exercise', methods=["PUT"])
+@jwt_required()
+def other_exercise():
+    claims = get_jwt()
+    if request.method == "PUT":
+        print('###### made it to PUT')
+        data = request.get_json()
+        logs_ID = data.get('logs_ID', None)
+        exercise = data.get('exercise', None)
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        
+        if not (exercise or logs_ID or patient_id):
+            return jsonify({"msg": "Missing exercise or logs_ID or patient_id"}), 400
+        
+        update_other_exercise(mydb, patient_id, data)
+        return jsonify({"msg": "Successfully updated other exercise name"}), 201
 
 @app.route('/training_log', methods=["GET", "POST", "PUT"])
 @jwt_required()
