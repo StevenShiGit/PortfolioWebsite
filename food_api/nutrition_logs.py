@@ -23,11 +23,10 @@ Backend adds this to data:
 def create_nutrition_log(db, patient_id, data):
     # preprocess empty nutrition metrics
     nutrition_metrics = ['calories', 'fat', 'protein', 'carbs', 'total_sugar']
-    nutrient_values = data['nutrient_values']
     for metric in nutrition_metrics:
-        if metric not in nutrient_values:
-            nutrient_values[metric] = 0
-        nutrient_values[metric] *= data['amount']
+        if metric not in data:
+            data[metric] = 0
+        data[metric] *= data['amount']
     data['patient_id'] = patient_id
 
     if "date" in data:
@@ -48,8 +47,8 @@ def create_nutrition_log(db, patient_id, data):
                     (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) 
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
-        values = (data['patient_id'], data['date'], data['food'], nutrient_values['calories'], nutrient_values['fat'],
-                  nutrient_values['protein'], nutrient_values['carbs'], nutrient_values['total_sugar'], data['amount'], data['unit'])
+        values = (data['patient_id'], data['date'], data['food'], data['calories'], data['fat'],
+                  data['protein'], data['carbs'], data['total_sugar'], data['amount'], data['unit'])
         nutrition_cursor.execute("START TRANSACTION")
         nutrition_cursor.execute(query, values)
         db.commit()
@@ -200,10 +199,9 @@ def find_max_food_code(db):
 def insert_user_created_food(db, data):
     # preprocess empty nutrition metrics
     nutrition_metrics = ['calories', 'fat', 'protein', 'carbs', 'total_sugar']
-    nutrient_values = data['nutrient_values']
     for metric in nutrition_metrics:
-        if metric not in nutrient_values:
-            nutrient_values[metric] = 0
+        if metric not in data:
+            data[metric] = 0
 
     max_food_code = find_max_food_code(db)
     if max_food_code < 10000:
@@ -217,15 +215,14 @@ def insert_user_created_food(db, data):
         data['unit'] = json.dumps({f"{data['unit']}": 1})
     food_nutrient_info = db.cursor()
     print(data)
-    print(nutrient_values)
 
     try:
         query = """ INSERT INTO food_nutrient_info 
                     (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user) 
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
-        values = (data['food_code'], data['food'], nutrient_values['calories'], nutrient_values['fat'],
-                  nutrient_values['protein'], nutrient_values['carbs'], nutrient_values['total_sugar'], data['unit'], data['created_by_user'])
+        values = (data['food_code'], data['food'], data['calories'], data['fat'],
+                  data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
         food_nutrient_info.execute("START TRANSACTION")
         food_nutrient_info.execute(query, values)
         db.commit()

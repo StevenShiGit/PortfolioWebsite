@@ -4,6 +4,7 @@ from flask_jwt_extended import JWTManager, create_access_token, create_refresh_t
 from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date, datetime
+import requests
 from logger_config import logger
 
 from logs import (
@@ -30,7 +31,8 @@ load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
+    days=int(getenv("TOKEN_EXPIRY")))
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -143,7 +145,8 @@ def login():
         if user and bcrypt.check_password_hash(user['password'], password):
             access_token = create_access_token(
                 identity=user['id'], additional_claims={"role": "patient"})
-            update_log_statuses(mydb, user['id']) # update log statuses before user logs in
+            # update log statuses before user logs in
+            update_log_statuses(mydb, user['id'])
             return jsonify(access_token=access_token), 200
 
         return jsonify({"msg": "Invalid email or password"}), 401
@@ -408,7 +411,7 @@ def exc_log():
             daysperweek = get_daysperweek(mydb, patient_id, log_id)
             currentDayNumber = get_day_number_entry_for_app(
                 mydb, patient_id, log_id)
-            print(log_id, daysperweek,currentDayNumber)
+            print(log_id, daysperweek, currentDayNumber)
             if currentDayNumber > daysperweek:
                 print("made it to currentDayNumber > daysperweek")
                 log_id = create_log_for_app(mydb, patient_id)
@@ -501,12 +504,13 @@ def training_log():
         if (isinstance(data, list)):
             for row in data:
                 success = update_training_log_by_id(mydb, patient_id, row)
-                if not success: return jsonify({"msg": "An error occurred while updating training logs"}), 500
+                if not success:
+                    return jsonify({"msg": "An error occurred while updating training logs"}), 500
         else:
             success = update_training_log_by_id(mydb, patient_id, data)
             if not success:
                 return jsonify({"msg": "An error occurred while updating training log"}), 500
-        
+
         return jsonify({"msg": "Successfully updated training log"}), 200
 
 
@@ -583,8 +587,8 @@ def get_weekly_exc_info():
 @jwt_required()
 def get_food_list():
     search_query = request.args.get('search', '')
-    show_user_created = request.args.get('show_user_created', '')
-    if show_user_created == 'false':
+    hide_user_created = request.args.get('hide_user_created', '')
+    if hide_user_created == 'true':
         query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s AND created_by_user = False LIMIT 7"
     else:
         query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s LIMIT 7"
@@ -656,7 +660,8 @@ def nutrition_logs():
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
-        mandatory_fields = ['food', 'nutrient_values', 'amount']
+        mandatory_fields = ['food', 'amount']
+
         for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
@@ -709,9 +714,7 @@ def nutrition_logs():
         return jsonify({"msg": "Successfully deleted nutrition log"}), 200
 
 
-app.route('/nutrition_info_week', methods=['POST'])
-
-
+@app.route('/nutrition_info_week', methods=['POST'])
 @jwt_required()
 def f_nutrition_info_week():
     patient_id = get_jwt_identity()
@@ -746,6 +749,41 @@ def get_patients_admin():
     mycursor.execute("SELECT * FROM patients")
     patients = mycursor.fetchall()
     return jsonify(patients)
+
+
+@app.route('/analyze-image', methods=['POST'])
+def analyze_image():
+
+    API_URL = 'https://vision.foodvisor.io/api/1.0/en/analysis/'
+    API_KEY = 'mcb98hBR.0Iv2DG99S1hUqUfspGdcOLJW64AxTjYM'
+
+    if 'image' not in request.files:
+        return jsonify({'error': 'No image file provided'}), 400
+
+    image = request.files['image']
+
+    # Create form data with the resized image file
+    form_data = {'image': (image.filename, image, 'image/jpeg')}
+    headers = {'Authorization': f'Api-Key {API_KEY}'}
+
+    response = requests.post(API_URL, files=form_data, headers=headers)
+
+    if response.status_code != 200:
+        return jsonify({'error': 'Error fetching food data'}), 500
+
+    print(response.json())
+
+    food_items = response.json()['items']
+    food_items_list = [
+        {
+            'displayName': food_option['food_info']['display_name'],
+            'nutrition': food_option['food_info']['nutrition']
+        }
+        for item in food_items
+        for food_option in item['food']
+    ]
+
+    return jsonify({'foodItems': food_items_list})
 
 
 if __name__ == '__main__':
