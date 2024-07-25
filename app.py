@@ -271,12 +271,22 @@ def admin_dashboard():
     claims = get_jwt()
     if claims['role'] != 'admin':
         return jsonify({"msg": "Only admins can access this page"}), 403
+
     current_user_id = get_jwt_identity()
+    if not current_user_id:
+        return jsonify({"msg": "Missing user id"}), 400
+
+    # Fetch any unread results to clear the cursor
+    try:
+        mycursor.fetchall()
+    except:
+        pass
+
     mycursor.execute("SELECT * FROM admin WHERE id = %s", (current_user_id,))
     user = mycursor.fetchone()
 
     if user:
-        return jsonify({"username": user['username']}), 200
+        return jsonify({"username": user['username'], "role": "admin"}), 200
 
     return jsonify({"msg": "User not found"}), 404
 
@@ -619,8 +629,10 @@ def get_food_nutrient_info():
 @app.route('/nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
 @jwt_required()
 def nutrition_logs():
+    claims = get_jwt()
     if request.method == "GET":
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
@@ -655,7 +667,8 @@ def nutrition_logs():
     if request.method == "POST":
         data = request.get_json()
         print(data)
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
@@ -696,13 +709,13 @@ def nutrition_logs():
         return jsonify({"msg": "Successfully updated nutrition log"}), 200
 
     if request.method == "DELETE":
-        log_id = request.args.get('id', None)
-
-        print(log_id)
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
+
+        log_id = request.args.get('id', None)
 
         if not log_id:
             return jsonify({"msg": "Missing id"}), 400
