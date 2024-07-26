@@ -515,12 +515,21 @@ def update_reflection_log_by_id(db, patient_id, data):
 
 def update_log_statuses(db, patient_id):
     update_cursor = db.cursor(dictionary=True)
+    curr_date = str(date.today())
     try:
-        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, str(date.today())))
+        # Update logs that have passed their end date to 'Completed - By Expiration'
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, curr_date))
         logs_to_update = update_cursor.fetchall()
         update_cursor.execute("START TRANSACTION;")
         for log in logs_to_update:
-            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Inaccessible' WHERE logs_ID = %s;", (log['logs_ID'],))
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Completed - By Expiration' WHERE logs_ID = %s;", (log['logs_ID'],))
+        db.commit()
+        # Update logs that have passed their start date but not their end date to 'Accessible'
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_startdate <= %s AND logs_enddate >= %s AND logs_STATUS = 'Inaccessible';", (patient_id, curr_date, curr_date))
+        logs_to_update = update_cursor.fetchall()
+        update_cursor.execute("START TRANSACTION;")
+        for log in logs_to_update:
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Accessible' WHERE logs_ID = %s;", (log['logs_ID'],))
         db.commit()
     except Error as e:
         db.rollback()
@@ -550,3 +559,17 @@ def update_other_exercise(db, patient_id, data):
         cursor.close()
     print('###### made it to end of update_other_exercise')
     return
+
+
+def update_log_status_completed(db, patient_id, log_id):
+    cursor = db.cursor()
+    cursor.execute("START TRANSACTION")
+    try:
+        cursor.execute("UPDATE logs SET logs_STATUS = 'Completed' WHERE patient_id = %s AND logs_ID = %s", (patient_id, log_id))
+        db.commit()
+    except mysql.connector.Error as e:
+        db.rollback()
+        logger.error('Something went wrong while completing log: %s', e)
+        raise DatabaseError('Something went wrong while completing log') from e
+    finally:
+        cursor.close()

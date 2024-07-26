@@ -8,7 +8,7 @@ import requests
 from logger_config import logger
 
 from logs import (
-    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses,
+    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
     create_log_for_app, get_log_id_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
     create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
@@ -227,8 +227,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -587,6 +586,20 @@ def reflection_log():
         if not success:
             return jsonify({"msg": "An error occurred while updating reflection log."}), 500
         return jsonify({"msg": "Successfully updated reflection log"}), 200
+
+
+@app.route('/log/<int:log_id>/complete', methods=['PATCH'])
+@jwt_required()
+def complete_log(log_id):
+    claims = get_jwt()
+    patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+
+    if not patient_id:
+        return jsonify({"msg": "Missing patient_id"}), 400
+
+    update_log_status_completed(mydb, patient_id, log_id)
+    return jsonify({"msg": "Successfully completed log"}), 200
 
 
 @app.route('/exercise_info_day', methods=['POST'])
