@@ -39,15 +39,11 @@ def setup_log(patient_id=test_patient_id, curr_date=str(date.today()), data=None
     if not create_sub_logs:
         return log_id
     
-    """
-    exc_data = {
-        "patient_id": patient_id,
-        "log_id": log_id,
-        "day_number_entry": day,
-        "exc_date": log_date,
+    reflection_data = {
+        'patient_id': patient_id,
+        'log_id': log_id,
     }
-    
-    """
+    logs.create_reflection_log(db, patient_id, reflection_data)
     
     log_date = date.fromisoformat(curr_date)
     for day in range(1, log_data['daysperweek']+1):
@@ -66,12 +62,6 @@ def setup_log(patient_id=test_patient_id, curr_date=str(date.today()), data=None
             "date_entry": log_date
         }
         logs.create_training_log(db, patient_id, training_data)
-
-        reflection_data = {
-            'patient_id': patient_id,
-            'log_id': log_id,
-        }
-        logs.create_reflection_log(db, patient_id, reflection_data)
 
         log_date += timedelta(days=1)
 
@@ -331,30 +321,27 @@ def test_create_reflection_log():
 test_create_reflection_log()
 
 
-def test_get_reflection_logs_by_id():
-    print("### get_reflection_logs_by_id")
+def test_get_reflection_log_by_id():
+    print("### get_reflection_log_by_id")
     curr_date = str(date.today())
     log_id = setup_log(curr_date=curr_date, create_sub_logs=False)
 
-    num_reflection_logs = 3
-    for i in range(num_reflection_logs):
-        reflection_data = {
-            'patient_id': test_patient_id,
-            'log_id': log_id,
-            'check_sunday': True
-        }
-        logs.create_reflection_log(db, test_patient_id, reflection_data)
+    reflection_data = {
+        'patient_id': test_patient_id,
+        'log_id': log_id,
+        'check_sunday': True
+    }
+    logs.create_reflection_log(db, test_patient_id, reflection_data)
 
-    reflection_logs = logs.get_reflection_logs_by_id(db, test_patient_id, log_id)
-    print(f'returns {num_reflection_logs} reflection logs', len(
-        reflection_logs) == num_reflection_logs, len(reflection_logs))
+    reflection_log = logs.get_reflection_log_by_id(db, test_patient_id, log_id)
+    print(f'returns reflection log', reflection_log != None, reflection_log)
 
     # cleanup
     logs.delete_log_by_id(db, test_patient_id, log_id)
     print("-------------------------")
 
 
-test_get_reflection_logs_by_id()
+test_get_reflection_log_by_id()
 
 
 def test_get_day_number_entry_for_app():
@@ -465,40 +452,64 @@ test_update_exc_log_by_id()
 
 def test_update_log_statuses():
     print("### update_log_statuses")
-    
     patient_id = setup_patient()
-    print('patient_id:', patient_id)
-    
     curr_date = str(date.today() - timedelta(days=5))
     daysperweek = 5
     cursor = db.cursor()
     try:
-        # create logs currently marked "accessible"
+        # create logs currently marked "Accessible"
         log_id_1 = setup_log(patient_id, curr_date, data={'daysperweek': daysperweek})
         log_id_2 = setup_log(patient_id, curr_date, data={'daysperweek': daysperweek})
         print("logs begin as accessible")
         for log_id in [log_id_1, log_id_2]:
             status = logs.get_log_by_id(db, patient_id, log_id)['logs_STATUS']
             print(status == 'Accessible', status)
-        # update log dates so they should no longer be accessible
+            if status != 'Accessible':
+                raise ValueError("logs should begin as accessible")
+        # update log dates so they should become "Completed - By Expiration"
         cursor.execute('UPDATE logs SET logs_enddate = %s WHERE logs_ID = %s', (str(date.today() - timedelta(days=1)), log_id_1))
         cursor.execute('UPDATE logs SET logs_enddate = %s WHERE logs_ID = %s', (str(date.today() - timedelta(days=1)), log_id_2))
         db.commit()
         
         logs.update_log_statuses(db, patient_id)
         
-        print("logs are now inaccessible")
+        print("logs are now completed by expiration")
         for log_id in [log_id_1, log_id_2]:
+            status = logs.get_log_by_id(db, patient_id, log_id)['logs_STATUS']
+            print(status == 'Completed - By Expiration', status)
+            if status != 'Completed - By Expiration':
+                raise ValueError('logs should be "Completed - By Expiration"')
+        
+        # create logs currently marked "Inaccessible"
+        log_id_3 = setup_log(patient_id, str(date.today() + timedelta(days=1)))
+        log_id_4 = setup_log(patient_id, str(date.today() + timedelta(days=1)))
+        print("logs begin as inaccessible")
+        for log_id in [log_id_3, log_id_4]:
             status = logs.get_log_by_id(db, patient_id, log_id)['logs_STATUS']
             print(status == 'Inaccessible', status)
             if status != 'Inaccessible':
-                raise ValueError("logs should be inaccessible")
+                raise ValueError("logs should begin as inaccessible")
         
-    except:
-        print("Error")
+        # update log dates so they should now be accessible
+        cursor.execute('UPDATE logs SET logs_startdate = %s WHERE logs_ID = %s', (str(date.today()), log_id_3))
+        cursor.execute('UPDATE logs SET logs_startdate = %s WHERE logs_ID = %s', (str(date.today()), log_id_4))
+        db.commit()
+        
+        logs.update_log_statuses(db, patient_id)
+        
+        print("logs are now accessible")
+        for log_id in [log_id_3, log_id_4]:
+            status = logs.get_log_by_id(db, patient_id, log_id)['logs_STATUS']
+            print(status == 'Accessible', status)
+            if status != 'Accessible':
+                raise ValueError("logs should be accessible")
+    except ValueError as e:
+        print("Error", e)
     finally:
         logs.delete_log_by_id(db, patient_id, log_id_1)
         logs.delete_log_by_id(db, patient_id, log_id_2)
+        logs.delete_log_by_id(db, patient_id, log_id_3)
+        logs.delete_log_by_id(db, patient_id, log_id_4)
         cursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
         db.commit()
     print("-------------------------")

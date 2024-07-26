@@ -87,12 +87,14 @@ CREATE TABLE IF NOT EXISTS `training_logs` (
   `upperthigh_reps` INT,
   `chest_reps` INT,
   `calf_reps` INT,
+  `triceps_reps INT`
   `back_reps` INT,
   `biceps_reps` INT,
   `shoulders_reps` INT,
   `other_reps` INT,
   `upperthigh_RPE` INT,
   `chest_RPE` INT,
+  `calf_RPE` INT
   `triceps_RPE` INT,
   `back_RPE` INT,
   `biceps_RPE` INT,
@@ -306,12 +308,14 @@ def create_test_data(connection):
                 'upperthigh_reps': '12',
                 'chest_reps': '12',
                 'calf_reps': '12',
+                'triceps_reps': '12',
                 'back_reps': '12',
                 'biceps_reps': '12',
                 'shoulders_reps': '12',
                 'other_reps': '12',
                 'upperthigh_RPE': '8',
                 'chest_RPE': '8',
+                'calf_RPE': '8',
                 'triceps_RPE': '8',
                 'back_RPE': '8',
                 'biceps_RPE': '8',
@@ -320,27 +324,27 @@ def create_test_data(connection):
             }
             create_training_log(
                 connection, test_patient_id, test_training_data)
-            test_reflection_data = {
-                'patient_id': test_patient_id,
-                'log_id': test_log_id,
-                'admin_id': admin_id,
-                'check_sunday': True,
-                'check_monday': True,
-                'check_tuesday': True,
-                'check_wednesday': True,
-                'check_thursday': True,
-                'check_friday': True,
-                'check_saturday': True,
-                'comments_sunday': 'Good',
-                'comments_monday': 'Good',
-                'comments_tuesday': 'Good',
-                'comments_wednesday': 'Good',
-                'comments_thursday': 'Good',
-                'comments_friday': 'Good',
-                'comments_saturday': 'Good'
-            }
-            create_reflection_log(
-                connection, test_patient_id, test_reflection_data)
+        test_reflection_data = {
+            'patient_id': test_patient_id,
+            'log_id': test_log_id,
+            'admin_id': admin_id,
+            'check_sunday': True,
+            'check_monday': True,
+            'check_tuesday': True,
+            'check_wednesday': True,
+            'check_thursday': True,
+            'check_friday': True,
+            'check_saturday': True,
+            'comments_sunday': 'Good',
+            'comments_monday': 'Good',
+            'comments_tuesday': 'Good',
+            'comments_wednesday': 'Good',
+            'comments_thursday': 'Good',
+            'comments_friday': 'Good',
+            'comments_saturday': 'Good'
+        }
+        create_reflection_log(
+            connection, test_patient_id, test_reflection_data)
         setup_cursor.execute('SELECT COUNT(*) FROM exc_logs;')
         print('exc_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
         setup_cursor.execute('SELECT COUNT(*) FROM training_logs;')
@@ -363,7 +367,7 @@ def create_test_data(connection):
         print('nutrition_log: ', setup_cursor.fetchall())
         connection.commit()
     except mysql.connector.Error as e:
-        print(str(e))
+        print('Error:', str(e))
         connection.rollback()
     finally:
         setup_cursor.close()

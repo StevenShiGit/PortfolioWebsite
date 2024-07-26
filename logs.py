@@ -456,14 +456,14 @@ def create_reflection_log(db, patient_id, data):
     return reflection_log_id
 
 
-def get_reflection_logs_by_id(db, patient_id, log_id):
+def get_reflection_log_by_id(db, patient_id, log_id):
     data = []
-    query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s;"
+    query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s LIMIT 1;"
     try:
         cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
-        data = cursor.fetchall()
-        logger.info('get_reflection_logs_by_id returns %s logs', len(data))
+        data = cursor.fetchone()
+        logger.info('get_reflection_log_by_id returns log %s', data)
     except Error as e:
         logger.error("Something went wrong while getting reflection logs for log %s: %s", log_id, e)
         raise DatabaseError(
@@ -515,12 +515,21 @@ def update_reflection_log_by_id(db, patient_id, data):
 
 def update_log_statuses(db, patient_id):
     update_cursor = db.cursor(dictionary=True)
+    curr_date = str(date.today())
     try:
-        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, str(date.today())))
+        # Update logs that have passed their end date to 'Completed - By Expiration'
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_enddate < %s AND logs_STATUS = 'Accessible';", (patient_id, curr_date))
         logs_to_update = update_cursor.fetchall()
         update_cursor.execute("START TRANSACTION;")
         for log in logs_to_update:
-            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Inaccessible' WHERE logs_ID = %s;", (log['logs_ID'],))
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Completed - By Expiration' WHERE logs_ID = %s;", (log['logs_ID'],))
+        db.commit()
+        # Update logs that have passed their start date but not their end date to 'Accessible'
+        update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_startdate <= %s AND logs_enddate >= %s AND logs_STATUS = 'Inaccessible';", (patient_id, curr_date, curr_date))
+        logs_to_update = update_cursor.fetchall()
+        update_cursor.execute("START TRANSACTION;")
+        for log in logs_to_update:
+            update_cursor.execute("UPDATE logs SET logs_STATUS = 'Accessible' WHERE logs_ID = %s;", (log['logs_ID'],))
         db.commit()
     except Error as e:
         db.rollback()
@@ -528,3 +537,39 @@ def update_log_statuses(db, patient_id):
         raise DatabaseError(f"Something went wrong while updating log_STATUS for patient {patient_id}'s logs") from e
     finally:
         update_cursor.close()
+
+
+def update_other_exercise(db, patient_id, data):
+    print('###### made it to update_other_exercise')
+    logs_ID = data.get('logs_ID')
+    exercise = data.get('exercise')
+    
+    print(logs_ID, exercise)
+    
+    cursor = db.cursor()
+    try:
+        cursor.execute("START TRANSACTION;")
+        cursor.execute("UPDATE logs SET other_exercise_Name = %s WHERE patient_id = %s AND logs_ID = %s;", (exercise, patient_id, logs_ID))
+        db.commit()
+    except Error as e:
+        db.rollback()
+        logger.error("Something went wrong while adding other exercise: %s", e)
+        raise DatabaseError("Something went wrong while adding other exercise") from e
+    finally:
+        cursor.close()
+    print('###### made it to end of update_other_exercise')
+    return
+
+
+def update_log_status_completed(db, patient_id, log_id):
+    cursor = db.cursor()
+    cursor.execute("START TRANSACTION")
+    try:
+        cursor.execute("UPDATE logs SET logs_STATUS = 'Completed' WHERE patient_id = %s AND logs_ID = %s", (patient_id, log_id))
+        db.commit()
+    except mysql.connector.Error as e:
+        db.rollback()
+        logger.error('Something went wrong while completing log: %s', e)
+        raise DatabaseError('Something went wrong while completing log') from e
+    finally:
+        cursor.close()

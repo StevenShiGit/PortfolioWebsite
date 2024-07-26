@@ -8,11 +8,11 @@ import requests
 from logger_config import logger
 
 from logs import (
-    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses,
+    create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
     create_log_for_app, get_log_id_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
-    create_training_log, get_training_logs_by_id, update_training_log_by_id,
-    create_reflection_log, get_reflection_logs_by_id, update_reflection_log_by_id
+    create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
+    create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
 )
 
 from exercise import get_exc_info_day, get_exc_info_week
@@ -227,8 +227,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -271,12 +270,22 @@ def admin_dashboard():
     claims = get_jwt()
     if claims['role'] != 'admin':
         return jsonify({"msg": "Only admins can access this page"}), 403
+
     current_user_id = get_jwt_identity()
+    if not current_user_id:
+        return jsonify({"msg": "Missing user id"}), 400
+
+    # Fetch any unread results to clear the cursor
+    try:
+        mycursor.fetchall()
+    except:
+        pass
+
     mycursor.execute("SELECT * FROM admin WHERE id = %s", (current_user_id,))
     user = mycursor.fetchone()
 
     if user:
-        return jsonify({"username": user['username']}), 200
+        return jsonify({"username": user['username'], "role": "admin"}), 200
 
     return jsonify({"msg": "User not found"}), 404
 
@@ -302,13 +311,13 @@ def log():
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
         exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
         training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
-        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, logs_ID)
+        reflection_log = get_reflection_log_by_id(mydb, patient_id, logs_ID)
 
         return jsonify({
             "log": log,
             "exc_logs": exc_logs,
             "training_logs": training_logs,
-            "reflection_logs": reflection_logs
+            "reflection_log": reflection_log
         }), 200
 
     data = request.get_json()
@@ -461,6 +470,24 @@ def exc_log():
         return jsonify({"msg": "Successfully updated exercise log"}), 200
 
 
+@app.route('/other_exercise', methods=["PUT"])
+@jwt_required()
+def other_exercise():
+    claims = get_jwt()
+    if request.method == "PUT":
+        print('###### made it to PUT')
+        data = request.get_json()
+        logs_ID = data.get('logs_ID', None)
+        exercise = data.get('exercise', None)
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        
+        if not (exercise or logs_ID or patient_id):
+            return jsonify({"msg": "Missing exercise or logs_ID or patient_id"}), 400
+        
+        update_other_exercise(mydb, patient_id, data)
+        return jsonify({"msg": "Successfully updated other exercise name"}), 201
+
 @app.route('/training_log', methods=["GET", "POST", "PUT"])
 @jwt_required()
 def training_log():
@@ -561,6 +588,20 @@ def reflection_log():
         return jsonify({"msg": "Successfully updated reflection log"}), 200
 
 
+@app.route('/log/<int:log_id>/complete', methods=['PATCH'])
+@jwt_required()
+def complete_log(log_id):
+    claims = get_jwt()
+    patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
+
+    if not patient_id:
+        return jsonify({"msg": "Missing patient_id"}), 400
+
+    update_log_status_completed(mydb, patient_id, log_id)
+    return jsonify({"msg": "Successfully completed log"}), 200
+
+
 @app.route('/exercise_info_day', methods=['POST'])
 @jwt_required()
 def get_daily_exc_info():
@@ -617,8 +658,10 @@ def get_food_nutrient_info():
 @app.route('/nutrition_logs', methods=['POST', 'GET', 'PUT', 'DELETE'])
 @jwt_required()
 def nutrition_logs():
+    claims = get_jwt()
     if request.method == "GET":
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
 
@@ -653,7 +696,8 @@ def nutrition_logs():
     if request.method == "POST":
         data = request.get_json()
         print(data)
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
@@ -694,13 +738,13 @@ def nutrition_logs():
         return jsonify({"msg": "Successfully updated nutrition log"}), 200
 
     if request.method == "DELETE":
-        log_id = request.args.get('id', None)
-
-        print(log_id)
-        patient_id = get_jwt_identity()
+        patient_id = get_jwt_identity(
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
+
+        log_id = request.args.get('id', None)
 
         if not log_id:
             return jsonify({"msg": "Missing id"}), 400
