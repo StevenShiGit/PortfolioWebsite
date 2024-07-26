@@ -576,9 +576,7 @@ def get_daily_exc_info():
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
-    # log_id = get_log_id_for_app(mydb, patient_id)
-    log_id = 1
-    print(log_id)
+    log_id = get_log_id_for_app(mydb, patient_id)
     results = get_exc_info_week(mydb, log_id, patient_id)
     return (results)
 
