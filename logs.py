@@ -145,8 +145,8 @@ def create_log(db, patient_id, data):
 def get_logs_by_patient(db, patient_id, where="1=1"):
     data = []
     query = "SELECT * FROM logs WHERE patient_id = %s and " + where + ";"
+    cursor = db.cursor(dictionary=True)
     try:
-        cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id,))
         data = cursor.fetchall()
 
@@ -286,8 +286,8 @@ def create_exc_log(db, patient_id, data):
 def get_exc_logs_by_id(db, patient_id, log_id):
     data = []
     query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s;"
+    cursor = db.cursor(dictionary=True)
     try:
-        cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
 
@@ -372,8 +372,8 @@ def create_training_log(db, patient_id, data):
 def get_training_logs_by_id(db, patient_id, log_id):
     data = []
     query = "SELECT * FROM training_logs WHERE patient_id = %s and log_id = %s;"
+    cursor = db.cursor(dictionary=True)
     try:
-        cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchall()
 
@@ -459,8 +459,8 @@ def create_reflection_log(db, patient_id, data):
 def get_reflection_log_by_id(db, patient_id, log_id):
     data = []
     query = "SELECT * FROM exc_training_reflection_logs WHERE patient_id = %s and log_id = %s LIMIT 1;"
+    cursor = db.cursor(dictionary=True)
     try:
-        cursor = db.cursor(dictionary=True)
         cursor.execute(query, (patient_id, log_id))
         data = cursor.fetchone()
         logger.info('get_reflection_log_by_id returns log %s', data)

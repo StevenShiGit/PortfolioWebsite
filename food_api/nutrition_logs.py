@@ -29,12 +29,7 @@ def create_nutrition_log(db, patient_id, data):
         data[metric] *= data['amount']
     data['patient_id'] = patient_id
 
-    if "date" in data:
-        parsed_date = datetime.strptime(data['date'], '%Y-%m-%dT%H:%M:%S.%fZ')
-        # This converts the datetime object to a date object, removing time information
-        sql_date = parsed_date.date()
-        data['date'] = sql_date.isoformat()
-    else:
+    if "date" not in data:
         data['date'] = str(date.today())
 
     if 'unit' not in data:
@@ -64,14 +59,16 @@ def create_nutrition_log(db, patient_id, data):
 def get_nutrition_logs_by_patient(db, patient_id, where="1=1"):
     data = []
     query = "SELECT * FROM nutrition_logs WHERE patient_id = %s and " + where + ";"
+    nutrition_cursor = db.cursor(dictionary=True)
     try:
-        nutrition_cursor = db.cursor(dictionary=True)
         nutrition_cursor.execute(query, (patient_id,))
         data = nutrition_cursor.fetchall()
 
         for row in data:
             if 'date' in row and isinstance(row['date'], date):
                 row['date'] = row['date'].isoformat()
+
+        print(query, patient_id, data)
 
     except Error as e:
         raise DatabaseError("Failed to get nutrition logs") from e
@@ -94,8 +91,8 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
         WHERE 
             patient_id = %s AND date BETWEEN %s AND %s;
     """
+    nutrition_cursor = db.cursor(dictionary=True)
     try:
-        nutrition_cursor = db.cursor(dictionary=True)
         nutrition_cursor.execute(query, (patient_id, start_date, end_date))
         totals = nutrition_cursor.fetchone()
 
@@ -107,6 +104,7 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
     for key in totals:
         if totals[key] is None:
             totals[key] = 0
+        else: totals[key] = round(totals[key],2)
     print(totals)
     return totals
 
@@ -116,8 +114,8 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
 def get_nutrition_log_by_id(db, patient_id, nutrition_id):
     data = []
     query = "SELECT * FROM nutrition_logs WHERE patient_id = %s and id = %s;"
+    nutrition_cursor = db.cursor(dictionary=True)
     try:
-        nutrition_cursor = db.cursor(dictionary=True)
         nutrition_cursor.execute(query, (patient_id, nutrition_id))
         data = nutrition_cursor.fetchone()
 
@@ -185,8 +183,8 @@ def delete_nutrition_log_by_id(db, patient_id, nutrition_id):
 
 def find_max_food_code(db):
     query = "SELECT MAX(food_code) FROM food_nutrient_info;"
+    cursor = db.cursor()
     try:
-        cursor = db.cursor()
         cursor.execute(query)
         max_food_code = cursor.fetchone()[0]
     except Error as e:
