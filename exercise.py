@@ -103,6 +103,7 @@ def get_exc_info_day(db, patient_id, date):
         print(f"Error while getting exercise info day: {e}")
     finally:
         cursor.close()
+        db.close()
     return results
 
 # def get_exc_info_week(db, log_id, patient_id):
@@ -181,6 +182,7 @@ def get_exc_info_week(db, log_id, patient_id):
         logs = cursor.fetchall()
     finally:
         cursor.close()
+        db.close()
 
     exercise_data = {
         "Walk": {"count": 0, "exc_resting_hr": 0, "exc_active_hr": 0, "exc_resting_systolic_bp": 0, "exc_resting_diastolic_bp": 0, 

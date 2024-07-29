@@ -53,6 +53,7 @@ def create_nutrition_log(db, patient_id, data):
         raise DatabaseError("Failed to create exercise log") from e
     finally:
         nutrition_cursor.close()
+        db.close()
     return nutrition_id
 
 
@@ -68,12 +69,11 @@ def get_nutrition_logs_by_patient(db, patient_id, where="1=1"):
             if 'date' in row and isinstance(row['date'], date):
                 row['date'] = row['date'].isoformat()
 
-        print(query, patient_id, data)
-
     except Error as e:
         raise DatabaseError("Failed to get nutrition logs") from e
     finally:
         nutrition_cursor.close()
+        db.close()
     return data
 
 
@@ -100,6 +100,7 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
         raise DatabaseError("Failed to get weekly totals") from e
     finally:
         nutrition_cursor.close()
+        db.close()
 
     for key in totals:
         if totals[key] is None:
@@ -126,6 +127,7 @@ def get_nutrition_log_by_id(db, patient_id, nutrition_id):
         raise DatabaseError("Failed to get nutrition log") from e
     finally:
         nutrition_cursor.close()
+        db.close()
     return data
 
 
@@ -161,6 +163,7 @@ def update_nutrition_log_by_id(db, patient_id, data):
         raise DatabaseError("Failed to update nutrition log") from e
     finally:
         update_cursor.close()
+        db.close()
 
     return True
 
@@ -178,6 +181,7 @@ def delete_nutrition_log_by_id(db, patient_id, nutrition_id):
         raise DatabaseError("Failed to delete nutrition log") from e
     finally:
         delete_cursor.close()
+        db.close()
     return True
 
 
@@ -191,6 +195,7 @@ def find_max_food_code(db):
         raise DatabaseError("Failed to find max food code") from e
     finally:
         cursor.close()
+        db.close()
     return max_food_code
 
 
@@ -230,4 +235,5 @@ def insert_user_created_food(db, data):
         raise DatabaseError("Failed to add food to database") from e
     finally:
         food_nutrient_info.close()
+        db.close()
     return nutrition_id

@@ -82,6 +82,7 @@ def get_day_number_entry_for_app(db, patient_id, log_id):
         raise DatabaseError("Something went wrong while getting day number entry") from e
     finally:
         cursor.close()
+        db.close()
     return new_day_number
 
 
@@ -138,6 +139,9 @@ def create_log(db, patient_id, data):
                 raise DatabaseError("Something went wrong while getting admin username") from e
             finally:
                 admin_cursor.close()
+                db.close()
+    else:
+        db.close()
 
     return log_id
 
@@ -160,6 +164,7 @@ def get_logs_by_patient(db, patient_id, where="1=1"):
         raise DatabaseError("Something went wrong while getting logs") from e
     finally:
         cursor.close()
+        db.close()
     return data
 
 
@@ -234,6 +239,7 @@ def update_log_by_id(db, patient_id, data):
         return False, e
     finally:
         update_cursor.close()
+        db.close()
     return True
 
 
@@ -251,6 +257,7 @@ def delete_log_by_id(db, patient_id, log_id):
         raise DatabaseError("Something went wrong while deleting the log") from e
     finally:
         log_cursor.close()
+        db.close()
     return
 
 
@@ -279,6 +286,7 @@ def create_exc_log(db, patient_id, data):
         raise DatabaseError("Something went wrong while creating exercise log") from e
     finally:
         exc_cursor.close()
+        db.close()
 
     return exc_log_id
 
@@ -302,6 +310,7 @@ def get_exc_logs_by_id(db, patient_id, log_id):
             f"Something went wrong while getting exercise logs for log {log_id}") from e
     finally:
         cursor.close()
+        db.close()
     return data
 
 
@@ -338,6 +347,7 @@ def update_exc_log_by_id(db, patient_id, data):
         raise DatabaseError("Something went wrong while updating exercise log") from e
     finally:
         update_cursor.close()
+        db.close()
 
     return True
 
@@ -365,6 +375,7 @@ def create_training_log(db, patient_id, data):
         raise DatabaseError("Something went wrong while creating training log") from e
     finally:
         training_cursor.close()
+        db.close()
 
     return training_log_id
 
@@ -388,6 +399,7 @@ def get_training_logs_by_id(db, patient_id, log_id):
             f"Something went wrong while getting training logs for log {log_id}") from e
     finally:
         cursor.close()
+        db.close()
     return data
 
 
@@ -426,6 +438,7 @@ def update_training_log_by_id(db, patient_id, data):
             f"Something went wrong while updating training logs for log {id}") from e
     finally:
         update_cursor.close()
+        db.close()
     return True
 
 
@@ -452,6 +465,7 @@ def create_reflection_log(db, patient_id, data):
         raise DatabaseError("Something went wrong while creating reflection log") from e
     finally:
         reflection_cursor.close()
+        db.close()
 
     return reflection_log_id
 
@@ -471,6 +485,7 @@ def get_reflection_log_by_id(db, patient_id, log_id):
         return False
     finally:
         cursor.close()
+        db.close()
     return data
 
 
@@ -509,6 +524,7 @@ def update_reflection_log_by_id(db, patient_id, data):
         return False
     finally:
         update_cursor.close()
+        db.close()
 
     return True
 
@@ -537,6 +553,7 @@ def update_log_statuses(db, patient_id):
         raise DatabaseError(f"Something went wrong while updating log_STATUS for patient {patient_id}'s logs") from e
     finally:
         update_cursor.close()
+        db.close()
 
 
 def update_other_exercise(db, patient_id, data):
@@ -557,6 +574,7 @@ def update_other_exercise(db, patient_id, data):
         raise DatabaseError("Something went wrong while adding other exercise") from e
     finally:
         cursor.close()
+        db.close()
     print('###### made it to end of update_other_exercise')
     return
 
@@ -573,3 +591,4 @@ def update_log_status_completed(db, patient_id, log_id):
         raise DatabaseError('Something went wrong while completing log') from e
     finally:
         cursor.close()
+        db.close()

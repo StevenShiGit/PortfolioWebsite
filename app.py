@@ -1,4 +1,5 @@
 from flask import Flask, request, jsonify, session, flash, redirect, url_for, render_template
+from mysql.connector import pooling
 from flask_bcrypt import Bcrypt, generate_password_hash, check_password_hash
 from flask_jwt_extended import JWTManager, create_access_token, create_refresh_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
@@ -38,15 +39,21 @@ CORS(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
 
-# MySQL database connection
-mydb = mysql.connector.connect(
-    host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # actual password
-    database='sampledb'  # actual database name
-)
-mycursor = mydb.cursor(dictionary=True)
+dbconfig = {
+    "host": 'localhost',
+    "user": 'root',
+    "password": getenv("MYSQL_PWD"),
+    "database": 'sampledb' # replace with actual db name
+}
 
+pool = pooling.MySQLConnectionPool(
+    pool_name="mypool",
+    pool_size=5,
+    **dbconfig
+)
+
+mydb = pool.get_connection()
+mycursor = mydb.cursor(dictionary=True)
 
 @app.errorhandler(DatabaseError)
 def handle_database_error(error):
@@ -306,12 +313,12 @@ def log():
             return jsonify({"msg": "Missing patient_id"}), 400
 
         # get logs
-        log = get_log_by_id(mydb, patient_id, logs_ID)
+        log = get_log_by_id(pool.get_connection(), patient_id, logs_ID)
         if not log:
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
-        exc_logs = get_exc_logs_by_id(mydb, patient_id, logs_ID)
-        training_logs = get_training_logs_by_id(mydb, patient_id, logs_ID)
-        reflection_log = get_reflection_log_by_id(mydb, patient_id, logs_ID)
+        exc_logs = get_exc_logs_by_id(pool.get_connection(), patient_id, logs_ID)
+        training_logs = get_training_logs_by_id(pool.get_connection(), patient_id, logs_ID)
+        reflection_log = get_reflection_log_by_id(pool.get_connection(), patient_id, logs_ID)
 
         return jsonify({
             "log": log,
@@ -322,7 +329,7 @@ def log():
 
     data = request.get_json()
     patient_id = get_jwt_identity(
-    ) if claims['role'] == 'patient' else data['patient_id'] if 'patient_id' in data.keys() else None
+    ) if claims['role'] == 'patient' else request.args.get('patient_id')
     if not patient_id:
         return jsonify({"msg": "Missing patient_id"}), 400
 
@@ -332,7 +339,7 @@ def log():
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
 
-        log_id = create_log(mydb, patient_id, data)
+        log_id = create_log(pool.get_connection(), patient_id, data)
         curr_date = date.fromisoformat(data['logs_startdate'])
 
         # pre-populate logs
@@ -343,7 +350,7 @@ def log():
                 "day_number_entry": day,
                 "exc_date": curr_date,
             }
-            create_exc_log(mydb, patient_id, exc_data)
+            create_exc_log(pool.get_connection(), patient_id, exc_data)
 
             training_data = {
                 "patient_id": patient_id,
@@ -351,15 +358,15 @@ def log():
                 "day_number_entry": day,
                 "date_entry": curr_date
             }
-            create_training_log(mydb, patient_id, training_data)
-
-            reflection_data = {
-                'patient_id': patient_id,
-                'log_id': log_id,
-            }
-            create_reflection_log(mydb, patient_id, reflection_data)
+            create_training_log(pool.get_connection(), patient_id, training_data)
 
             curr_date += timedelta(days=1)
+        
+        reflection_data = {
+            'patient_id': patient_id,
+            'log_id': log_id,
+        }
+        create_reflection_log(pool.get_connection(), patient_id, reflection_data)
 
         return jsonify({"id": log_id}), 201
 
@@ -367,10 +374,10 @@ def log():
         logs_ID = data.get('logs_ID', None)
         if not logs_ID:
             return jsonify({"msg": "Missing logs_ID"}), 400
-        log = get_log_by_id(mydb, patient_id, logs_ID)
+        log = get_log_by_id(pool.get_connection(), patient_id, logs_ID)
         if not log:
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
-        update_log_by_id(mydb, patient_id, data)
+        update_log_by_id(pool.get_connection(), patient_id, data)
         return jsonify({"msg": "Successfully updated log"}), 200
 
     if request.method == 'DELETE':
@@ -378,11 +385,11 @@ def log():
         if not logs_ID:
             return jsonify({"msg": "Missing logs_ID"}), 400
 
-        log = get_log_by_id(mydb, patient_id, logs_ID)
+        log = get_log_by_id(pool.get_connection(), patient_id, logs_ID)
         if not log:
             return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
 
-        delete_log_by_id(mydb, patient_id, logs_ID)
+        delete_log_by_id(pool.get_connection(), patient_id, logs_ID)
         return jsonify({"msg": f"Successfully deleted log {logs_ID}"}), 200
 
 
@@ -396,7 +403,7 @@ def logs():
     if not patient_id:
         return jsonify({"msg": "Missing patient_id"}), 400
 
-    logs = get_logs_by_patient(mydb, patient_id)
+    logs = get_logs_by_patient(pool.get_connection(), patient_id)
     return jsonify({"data": logs}), 200
 
 
@@ -407,7 +414,7 @@ def exc_log():
     if request.method == "POST":
         data = request.get_json()
         patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
@@ -416,14 +423,14 @@ def exc_log():
         created_on_app = data.pop('created_on_app', False)
         if created_on_app:
             print("made it to created_on_app")
-            log_id = get_log_id_for_app(mydb, patient_id)
-            daysperweek = get_daysperweek(mydb, patient_id, log_id)
+            log_id = get_log_id_for_app(pool.get_connection(), patient_id)
+            daysperweek = get_daysperweek(pool.get_connection(), patient_id, log_id)
             currentDayNumber = get_day_number_entry_for_app(
-                mydb, patient_id, log_id)
+                pool.get_connection(), patient_id, log_id)
             print(log_id, daysperweek, currentDayNumber)
             if currentDayNumber > daysperweek:
                 print("made it to currentDayNumber > daysperweek")
-                log_id = create_log_for_app(mydb, patient_id)
+                log_id = create_log_for_app(pool.get_connection(), patient_id)
                 currentDayNumber = 1
                 print(log_id)
             data['log_id'] = log_id
@@ -434,7 +441,7 @@ def exc_log():
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
 
-        exc_log_id = create_exc_log(mydb, patient_id, data)
+        exc_log_id = create_exc_log(pool.get_connection(), patient_id, data)
         if not exc_log_id:
             return jsonify({"msg": "An error occurred while creating exercise log"}), 500
 
@@ -448,7 +455,7 @@ def exc_log():
         if not (patient_id and log_id):
             return jsonify({"msg": f"Missing patient_id or log_id"}), 400
 
-        exc_logs = get_exc_logs_by_id(mydb, patient_id, log_id)
+        exc_logs = get_exc_logs_by_id(pool.get_connection(), patient_id, log_id)
         if not exc_logs:
             return jsonify({"msg": "An error occurred while getting exercise logs"}), 500
 
@@ -460,11 +467,11 @@ def exc_log():
         data = request.get_json()
         if (isinstance(data, list)):
             for row in data:
-                success = update_exc_log_by_id(mydb, patient_id, row)
+                success = update_exc_log_by_id(pool.get_connection(), patient_id, row)
                 if not success:
                     return jsonify({"msg": "An error occurred while updating exercise log"}), 500
         else:
-            success = update_exc_log_by_id(mydb, patient_id, data)
+            success = update_exc_log_by_id(pool.get_connection(), patient_id, data)
             if not success:
                 return jsonify({"msg": "An error occurred while updating exercise log"}), 500
         return jsonify({"msg": "Successfully updated exercise log"}), 200
@@ -480,12 +487,12 @@ def other_exercise():
         logs_ID = data.get('logs_ID', None)
         exercise = data.get('exercise', None)
         patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
         
         if not (exercise or logs_ID or patient_id):
             return jsonify({"msg": "Missing exercise or logs_ID or patient_id"}), 400
         
-        update_other_exercise(mydb, patient_id, data)
+        update_other_exercise(pool.get_connection(), patient_id, data)
         return jsonify({"msg": "Successfully updated other exercise name"}), 201
 
 @app.route('/training_log', methods=["GET", "POST", "PUT"])
@@ -495,7 +502,7 @@ def training_log():
     if request.method == "POST":
         data = request.get_json()
         patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
@@ -505,7 +512,7 @@ def training_log():
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
 
-        training_log_id = create_training_log(mydb, patient_id, data)
+        training_log_id = create_training_log(pool.get_connection(), patient_id, data)
         if not training_log_id:
             return jsonify({"msg": "An error occurred while creating training log"}), 500
 
@@ -518,7 +525,7 @@ def training_log():
         if not (patient_id and log_id):
             return jsonify({"msg": f"Missing patient_id or log_id"}), 400
 
-        training_logs = get_training_logs_by_id(mydb, patient_id, log_id)
+        training_logs = get_training_logs_by_id(pool.get_connection(), patient_id, log_id)
         if not training_logs:
             return jsonify({"msg": "An error occurred while getting training logs"}), 500
 
@@ -530,11 +537,11 @@ def training_log():
         data = request.get_json()
         if (isinstance(data, list)):
             for row in data:
-                success = update_training_log_by_id(mydb, patient_id, row)
+                success = update_training_log_by_id(pool.get_connection(), patient_id, row)
                 if not success:
                     return jsonify({"msg": "An error occurred while updating training logs"}), 500
         else:
-            success = update_training_log_by_id(mydb, patient_id, data)
+            success = update_training_log_by_id(pool.get_connection(), patient_id, data)
             if not success:
                 return jsonify({"msg": "An error occurred while updating training log"}), 500
 
@@ -548,7 +555,7 @@ def reflection_log():
     if request.method == "POST":
         data = request.get_json()
         patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else data.get('patient_id', None)
+        ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
         if not patient_id:
             return jsonify({"msg": "Missing patient_id"}), 400
@@ -558,7 +565,7 @@ def reflection_log():
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
 
-        reflection_log_id = create_reflection_log(mydb, patient_id, data)
+        reflection_log_id = create_reflection_log(pool.get_connection(), patient_id, data)
         if not reflection_log_id:
             return jsonify({"msg": "An error occurred while creating reflection log"}), 500
 
@@ -572,7 +579,7 @@ def reflection_log():
         if not (patient_id and id):
             return jsonify({"msg": f"Missing patient_id or log_id"}), 400
 
-        reflection_logs = get_reflection_logs_by_id(mydb, patient_id, id)
+        reflection_logs = get_reflection_logs_by_id(pool.get_connection(), patient_id, id)
         if not reflection_logs:
             return jsonify({"msg": "An error occurred while getting reflection logs"}), 500
 
@@ -582,7 +589,7 @@ def reflection_log():
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
         data = request.get_json()
-        success = update_reflection_log_by_id(mydb, patient_id, data)
+        success = update_reflection_log_by_id(pool.get_connection(), patient_id, data)
         if not success:
             return jsonify({"msg": "An error occurred while updating reflection log."}), 500
         return jsonify({"msg": "Successfully updated reflection log"}), 200
@@ -598,7 +605,7 @@ def complete_log(log_id):
     if not patient_id:
         return jsonify({"msg": "Missing patient_id"}), 400
 
-    update_log_status_completed(mydb, patient_id, log_id)
+    update_log_status_completed(pool.get_connection(), patient_id, log_id)
     return jsonify({"msg": "Successfully completed log"}), 200
 
 
@@ -608,7 +615,7 @@ def get_daily_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
     date = data.get("date")
-    results = get_exc_info_day(mydb, patient_id, date)
+    results = get_exc_info_day(pool.get_connection(), patient_id, date)
     return (results)
 
 
@@ -617,8 +624,8 @@ def get_daily_exc_info():
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
-    log_id = get_log_id_for_app(mydb, patient_id)
-    results = get_exc_info_week(mydb, log_id, patient_id)
+    log_id = get_log_id_for_app(pool.get_connection(), patient_id)
+    results = get_exc_info_week(pool.get_connection(), log_id, patient_id)
     return (results)
 
 
@@ -659,12 +666,12 @@ def get_food_nutrient_info():
 @jwt_required()
 def nutrition_logs():
     claims = get_jwt()
+    patient_id = get_jwt_identity(
+    ) if claims['role'] == 'patient' else request.args.get('patient_id')
+    if not patient_id:
+        return jsonify({"msg": "Missing patient_id"}), 400
+    
     if request.method == "GET":
-        patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else request.args.get('patient_id')
-        if not patient_id:
-            return jsonify({"msg": "Missing patient_id"}), 400
-
         date = request.args.get('date')
         if not date:
             return jsonify({"msg": "Missing date"}), 400
@@ -681,7 +688,7 @@ def nutrition_logs():
             week_end_sql = week_end.strftime('%Y-%m-%d')
 
             weekly_totals = get_weekly_totals(
-                mydb, patient_id, week_start_sql, week_end_sql)
+                pool.get_connection(), patient_id, week_start_sql, week_end_sql)
 
             if not weekly_totals:
                 return jsonify({"msg": "An error occurred while getting weekly totals"}), 500
@@ -689,19 +696,13 @@ def nutrition_logs():
             return jsonify({"weekly_totals": weekly_totals}), 200
         else:
             logs = get_nutrition_logs_by_patient(
-                mydb, patient_id, f"date = '{sql_date}'")
+                pool.get_connection(), patient_id, f"date = '{sql_date}'")
 
             return jsonify({"data": logs}), 200
 
     if request.method == "POST":
         data = request.get_json()
-        print(data)
-        patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else request.args.get('patient_id')
-
-        if not patient_id:
-            return jsonify({"msg": "Missing patient_id"}), 400
-
+        
         mandatory_fields = ['food', 'amount']
 
         for field in mandatory_fields:
@@ -709,47 +710,37 @@ def nutrition_logs():
                 return jsonify({"msg": f"Missing {field}"}), 400
             if field == 'amount' and data['amount'] <= 0:
                 return jsonify({"msg": "Amount must be greater than 0"}), 400
-        log_id = create_nutrition_log(mydb, patient_id, data)
+        log_id = create_nutrition_log(pool.get_connection(), patient_id, data)
         if not log_id:
             return jsonify({"msg": "An error occurred while creating nutrition log"}), 500
 
         if "created_by_user" in data and data["created_by_user"]:
-            new_food_id = insert_user_created_food(mydb, data)
+            new_food_id = insert_user_created_food(pool.get_connection(), data)
             return jsonify({"log_id": log_id, "new_food_id": new_food_id}), 201
 
         return jsonify({"log_id": log_id}), 201
 
     if request.method == "PUT":
         data = request.get_json()
-        patient_id = get_jwt_identity()
-
-        if not patient_id:
-            return jsonify({"msg": "Missing patient_id"}), 400
-
+        
         mandatory_fields = ['id']
         for field in mandatory_fields:
             if field not in data:
                 return jsonify({"msg": f"Missing {field}"}), 400
 
-        success = update_nutrition_log_by_id(mydb, patient_id, data)
+        success = update_nutrition_log_by_id(pool.get_connection(), patient_id, data)
         if not success:
             return jsonify({"msg": "An error occurred while updating nutrition log"}), 500
 
         return jsonify({"msg": "Successfully updated nutrition log"}), 200
 
     if request.method == "DELETE":
-        patient_id = get_jwt_identity(
-        ) if claims['role'] == 'patient' else request.args.get('patient_id')
-
-        if not patient_id:
-            return jsonify({"msg": "Missing patient_id"}), 400
-
         log_id = request.args.get('id', None)
 
         if not log_id:
             return jsonify({"msg": "Missing id"}), 400
 
-        success = delete_nutrition_log_by_id(mydb, patient_id, log_id)
+        success = delete_nutrition_log_by_id(pool.get_connection(), patient_id, log_id)
 
         if not success:
             return jsonify({"msg": "An error occurred while deleting nutrition log"}), 500
