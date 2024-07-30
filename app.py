@@ -153,7 +153,7 @@ def login():
             access_token = create_access_token(
                 identity=user['id'], additional_claims={"role": "patient"})
             # update log statuses before user logs in
-            update_log_statuses(mydb, user['id'])
+            update_log_statuses(pool.get_connection(), user['id'])
             return jsonify(access_token=access_token), 200
 
         return jsonify({"msg": "Invalid email or password"}), 401
