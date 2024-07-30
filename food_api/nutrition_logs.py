@@ -29,7 +29,19 @@ def create_nutrition_log(db, patient_id, data):
         data[metric] *= data['amount']
     data['patient_id'] = patient_id
 
-    if "date" not in data:
+    if "date" in data:
+        try:
+            # Try parsing the date with time information
+            parsed_date = datetime.strptime(
+                data['date'], '%Y-%m-%dT%H:%M:%S.%fZ')
+        except ValueError:
+            # If it fails, try parsing the date without time information
+            parsed_date = datetime.strptime(data['date'], '%Y-%m-%d')
+
+        # This converts the datetime object to a date object, removing time information
+        sql_date = parsed_date.date()
+        data['date'] = sql_date.isoformat()
+    else:
         data['date'] = str(date.today())
 
     if 'unit' not in data:
@@ -105,11 +117,10 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
     for key in totals:
         if totals[key] is None:
             totals[key] = 0
-        else: totals[key] = round(totals[key],2)
+        else:
+            totals[key] = round(totals[key], 2)
     print(totals)
     return totals
-
-# not sure if this is ever used
 
 
 def get_nutrition_log_by_id(db, patient_id, nutrition_id):
@@ -237,3 +248,78 @@ def insert_user_created_food(db, data):
         food_nutrient_info.close()
         db.close()
     return nutrition_id
+
+
+def get_weekly_macronutrient_totals(db, patient_id, start_date, end_date):
+    # Create a dictionary to store totals with default values of 0
+    totals = {
+        'dates': [],
+        'calories': [],
+        'protein': [],
+        'fat': [],
+        'carbs': []
+    }
+
+    # Generate a list of all dates in the range
+    current_date = start_date
+    date_range = {}
+    while current_date <= end_date:
+        date_str = current_date.strftime('%Y-%m-%d')
+        date_range[date_str] = {
+            'calories': 0,
+            'protein': 0,
+            'fat': 0,
+            'carbs': 0
+        }
+        current_date += timedelta(days=1)
+
+    # Query to get the nutrition data
+    query = """
+        SELECT
+            date,
+            SUM(calories) AS total_calories,
+            SUM(protein) AS total_protein,
+            SUM(fat) AS total_fat,
+            SUM(carbs) AS total_carbs
+        FROM 
+            nutrition_logs
+        WHERE
+            patient_id = %s AND date BETWEEN %s AND %s
+        GROUP BY 
+            date
+        ORDER BY
+            date;
+    """
+
+    cursor = db.cursor(dictionary=True)
+    try:
+        cursor.execute(query, (patient_id, start_date.strftime(
+            '%Y-%m-%d'), end_date.strftime('%Y-%m-%d')))
+        results = cursor.fetchall()
+
+        # Populate the date_range dictionary with actual data
+        for row in results:
+            date_str = row['date'].strftime('%Y-%m-%d')
+            if date_str in date_range:
+                date_range[date_str]['calories'] = row['total_calories']
+                date_range[date_str]['protein'] = row['total_protein']
+                date_range[date_str]['fat'] = row['total_fat']
+                date_range[date_str]['carbs'] = row['total_carbs']
+
+    except Error as e:
+        print(f"Error: {e}")
+        return None
+    finally:
+        cursor.close()
+        db.close()
+
+    # Fill the totals dictionary with the date_range data
+    totals['dates'] = sorted(date_range.keys())
+    totals['calories'] = [date_range[date]['calories']
+                          for date in totals['dates']]
+    totals['protein'] = [date_range[date]['protein']
+                         for date in totals['dates']]
+    totals['fat'] = [date_range[date]['fat'] for date in totals['dates']]
+    totals['carbs'] = [date_range[date]['carbs'] for date in totals['dates']]
+
+    return totals
