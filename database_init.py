@@ -161,8 +161,8 @@ ALTER TABLE `nutrition_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients
 
 connection = mysql.connector.connect(
     host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # or some other password
+    user=getenv("MYSQL_USER"),
+    password=getenv("MYSQL_PWD")
 )
 
 # first create the database
@@ -172,9 +172,9 @@ cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
 # then connect into the database
 connection = mysql.connector.connect(
     host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # or some other password
-    database='sampledb'
+    user=getenv("MYSQL_USER"),
+    password=getenv("MYSQL_PWD"),
+    database=getenv("DATABASE")
 )
 
 # then make the necessary tables

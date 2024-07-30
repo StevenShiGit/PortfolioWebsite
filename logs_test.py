@@ -9,9 +9,9 @@ load_dotenv()
 
 db = mysql.connector.connect(
     host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # actual password
-    database='sampledb'  # actual database name
+    user=getenv("MYSQL_USER"),
+    password=getenv("MYSQL_PWD"),
+    database='sampledb'
 )
 
 # Test Setup

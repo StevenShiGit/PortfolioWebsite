@@ -4,9 +4,9 @@ import datetime
 def get_food_info_week(data, patient_id):
     conn = mysql.connector.connect(
         host='localhost',
-        user='root',
-        password='admin1234',
-        database='sampledb'
+        user=getenv("MYSQL_USER"),
+        password=getenv("MYSQL_PWD"),
+        database=getenv("DATABASE")
     )
 
     cursor = conn.cursor()
@@ -26,9 +26,9 @@ def get_food_info_week(data, patient_id):
 def get_food_info_day(data, patient_id):
     conn = mysql.connector.connect(
         host='localhost',
-        user='root',
-        password='admin1234',
-        database='sampledb'        
+        user=getenv("MYSQL_USER"),
+        password=getenv("MYSQL_PWD"),
+        database=getenv("DATABASE")
     )
    
     cursor = conn.cursor()
@@ -44,9 +44,9 @@ def get_food_info_day(data, patient_id):
 def submit_food_info(data, patient_id):
     conn = mysql.connector.connect(
         host='localhost',
-        user='root',
-        password='admin1234',
-        database='sampledb'
+        user=getenv("MYSQL_USER"),
+        password=getenv("MYSQL_PWD"),
+        database=getenv("DATABASE")
     )
 
     cursor = conn.cursor()

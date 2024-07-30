@@ -63,6 +63,6 @@ def clear_all_tables(db):
 # cursor.fetchall()
 # connection.commit()
 
-# select_table(connection, 'exc_logs')
+select_table(connection, 'patients')
 
 connection.close()

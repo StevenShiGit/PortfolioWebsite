@@ -62,9 +62,9 @@ print(result)
 # Connect to the MySQL database
 connection = mysql.connector.connect(
     host='localhost',
-    user='root',
-    password=getenv("MYSQL_PWD"),  # or some other password
-    database='sampledb'
+    user=getenv("MYSQL_USER"),
+    password=getenv("MYSQL_PWD"),
+    database=getenv("DATABASE")
 )
 
 cursor = connection.cursor()
