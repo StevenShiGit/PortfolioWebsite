@@ -1,6 +1,7 @@
 from food_api.nutrition_logs import create_nutrition_log
 from logs import create_log, create_exc_log, create_training_log, create_reflection_log
 import mysql.connector
+from mysql.connector import pooling
 from dotenv import load_dotenv
 from os import getenv
 from datetime import date, timedelta
@@ -87,14 +88,14 @@ CREATE TABLE IF NOT EXISTS `training_logs` (
   `upperthigh_reps` INT,
   `chest_reps` INT,
   `calf_reps` INT,
-  `triceps_reps INT`
+  `triceps_reps` INT,
   `back_reps` INT,
   `biceps_reps` INT,
   `shoulders_reps` INT,
   `other_reps` INT,
   `upperthigh_RPE` INT,
   `chest_RPE` INT,
-  `calf_RPE` INT
+  `calf_RPE` INT,
   `triceps_RPE` INT,
   `back_RPE` INT,
   `biceps_RPE` INT,
@@ -174,8 +175,23 @@ connection = mysql.connector.connect(
     host='localhost',
     user=getenv("MYSQL_USER"),
     password=getenv("MYSQL_PWD"),
-    database=getenv("DATABASE")
+    database="sampledb"
 )
+
+dbconfig = {
+    "host": 'localhost',
+    "user": 'root',
+    "password": getenv("MYSQL_PWD"),
+    "database": 'sampledb'
+}
+
+pool = pooling.MySQLConnectionPool(
+    pool_name="mypool",
+    pool_size=5,
+    **dbconfig
+)
+
+connection = pool.get_connection()
 
 # then make the necessary tables
 
@@ -241,130 +257,129 @@ def create_test_data(connection):
         test_patient_params = tuple(test_patient_data.values())
         patient_values_string = ','.join(
             ["%s" for i in range(len(test_patient_params))])
-        test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({
-            patient_values_string});"
+        test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({patient_values_string});"
         setup_cursor.execute(test_patient_query, test_patient_params)
         setup_cursor.fetchall()
         setup_cursor.execute("SELECT id FROM patients;")
         test_patient_id = setup_cursor.fetchone()['id']
         print('test patient id: ', test_patient_id)
         # create a valid sample log for this user
-        test_log_data = {
-            'logs_STATUS': 'Accessible',
-            'logs_NAME': 'Test Log',
-            'admin_id': admin_id,
-            'patient_id': test_patient_id,
-            'logs_startdate': str(date.today()),
-            'logs_enddate': str(date.today() + timedelta(days=7)),
-            'daysperweek': 7,
-            'target_HR': '80 to 100 bpm',
-            'prescription': 'Jog 3 km in 50 min. for 7 days per week',
-            'other_comments': 'Test log',
-            'created_on_app': False,
-            'final_comments': 'Final comments',
-            'other_exercise_Name': 'Sit Up'
-        }
-        create_log(connection, test_patient_id, test_log_data)
-        setup_cursor.execute("SELECT logs_ID FROM logs;")
-        test_log_id = setup_cursor.fetchone()['logs_ID']
-        print('test log id: ', test_log_id)
-        for day in range(1, 8):
-            test_exc_data = {
-                'patient_id': test_patient_id,
-                'log_id': test_log_id,
-                'admin_id': admin_id,
-                'day_number_entry': day,
-                'exc_date': str(date.today() + timedelta(days=day-1)),
-                'exc_weight': '70',
-                'exc_type': 'Jog',
-                'exc_distance': '20',
-                'exc_duration': '60',
-                'exc_resting_hr': '60',
-                'exc_active_hr': '100',
-                'exc_resting_bp': '120/80',
-                'exc_active_bp': '140/90',
-                'exc_RPE': '8',
-                'exc_RTC': 'Yes',
-                'exc_row_comments': 'It was fun',
-                'exc_pre_BS': '6.9',
-                'exc_post_BS': '5.5'
-            }
-            create_exc_log(connection, test_patient_id, test_exc_data)
-            test_training_data = {
-                'patient_id': test_patient_id,
-                'log_id': test_log_id,
-                'admin_id': admin_id,
-                'day_number_entry': day,
-                'date_entry': str(date.today() + timedelta(days=day-1)),
-                'sets_entry': '2',
-                'upperthigh_weightcolor': 'Green',
-                'chest_weightcolor': 'Green',
-                'calf_weightcolor': 'Green',
-                'triceps_weightcolor': 'Green',
-                'back_weightcolor': 'Green',
-                'biceps_weightcolor': 'Green',
-                'shoulders_weightcolor': 'Green',
-                'other_weightcolor': 'Green',
-                'upperthigh_reps': '12',
-                'chest_reps': '12',
-                'calf_reps': '12',
-                'triceps_reps': '12',
-                'back_reps': '12',
-                'biceps_reps': '12',
-                'shoulders_reps': '12',
-                'other_reps': '12',
-                'upperthigh_RPE': '8',
-                'chest_RPE': '8',
-                'calf_RPE': '8',
-                'triceps_RPE': '8',
-                'back_RPE': '8',
-                'biceps_RPE': '8',
-                'shoulders_RPE': '8',
-                'other_RPE': '8'
-            }
-            create_training_log(
-                connection, test_patient_id, test_training_data)
-        test_reflection_data = {
-            'patient_id': test_patient_id,
-            'log_id': test_log_id,
-            'admin_id': admin_id,
-            'check_sunday': True,
-            'check_monday': True,
-            'check_tuesday': True,
-            'check_wednesday': True,
-            'check_thursday': True,
-            'check_friday': True,
-            'check_saturday': True,
-            'comments_sunday': 'Good',
-            'comments_monday': 'Good',
-            'comments_tuesday': 'Good',
-            'comments_wednesday': 'Good',
-            'comments_thursday': 'Good',
-            'comments_friday': 'Good',
-            'comments_saturday': 'Good'
-        }
-        create_reflection_log(
-            connection, test_patient_id, test_reflection_data)
-        setup_cursor.execute('SELECT COUNT(*) FROM exc_logs;')
-        print('exc_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        setup_cursor.execute('SELECT COUNT(*) FROM training_logs;')
-        print('training_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        setup_cursor.execute(
-            'SELECT COUNT(*) FROM exc_training_reflection_logs;')
-        print('reflection_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        # create sample nutrition log
-        test_nutrition_data = {
-            'food': 'Test',
-            'calories': 200,
-            'fat': 10,
-            'protein': 20,
-            'carbs': 100,
-            'total_sugar': 50,
-            'amount': 1
-        }
-        create_nutrition_log(connection, test_patient_id, test_nutrition_data)
-        setup_cursor.execute('SELECT * FROM nutrition_logs;')
-        print('nutrition_log: ', setup_cursor.fetchall())
+        # test_log_data = {
+        #     'logs_STATUS': 'Accessible',
+        #     'logs_NAME': 'Test Log',
+        #     'admin_id': admin_id,
+        #     'patient_id': test_patient_id,
+        #     'logs_startdate': str(date.today()),
+        #     'logs_enddate': str(date.today() + timedelta(days=7)),
+        #     'daysperweek': 7,
+        #     'target_HR': '80 to 100 bpm',
+        #     'prescription': 'Jog 3 km in 50 min. for 7 days per week',
+        #     'other_comments': 'Test log',
+        #     'created_on_app': False,
+        #     'final_comments': 'Final comments',
+        #     'other_exercise_Name': 'Sit Up'
+        # }
+        # create_log(pool.get_connection(), test_patient_id, test_log_data)
+        # setup_cursor.execute("SELECT logs_ID FROM logs;")
+        # test_log_id = setup_cursor.fetchone()['logs_ID']
+        # print('test log id: ', test_log_id)
+        # for day in range(1, 8):
+        #     test_exc_data = {
+        #         'patient_id': test_patient_id,
+        #         'log_id': test_log_id,
+        #         'admin_id': admin_id,
+        #         'day_number_entry': day,
+        #         'exc_date': str(date.today() + timedelta(days=day-1)),
+        #         'exc_weight': '70',
+        #         'exc_type': 'Jog',
+        #         'exc_distance': '20',
+        #         'exc_duration': '60',
+        #         'exc_resting_hr': '60',
+        #         'exc_active_hr': '100',
+        #         'exc_resting_bp': '120/80',
+        #         'exc_active_bp': '140/90',
+        #         'exc_RPE': '8',
+        #         'exc_RTC': 'Yes',
+        #         'exc_row_comments': 'It was fun',
+        #         'exc_pre_BS': '6.9',
+        #         'exc_post_BS': '5.5'
+        #     }
+        #     create_exc_log(pool.get_connection(), test_patient_id, test_exc_data)
+        #     test_training_data = {
+        #         'patient_id': test_patient_id,
+        #         'log_id': test_log_id,
+        #         'admin_id': admin_id,
+        #         'day_number_entry': day,
+        #         'date_entry': str(date.today() + timedelta(days=day-1)),
+        #         'sets_entry': '2',
+        #         'upperthigh_weightcolor': 'Green',
+        #         'chest_weightcolor': 'Green',
+        #         'calf_weightcolor': 'Green',
+        #         'triceps_weightcolor': 'Green',
+        #         'back_weightcolor': 'Green',
+        #         'biceps_weightcolor': 'Green',
+        #         'shoulders_weightcolor': 'Green',
+        #         'other_weightcolor': 'Green',
+        #         'upperthigh_reps': '12',
+        #         'chest_reps': '12',
+        #         'calf_reps': '12',
+        #         'triceps_reps': '12',
+        #         'back_reps': '12',
+        #         'biceps_reps': '12',
+        #         'shoulders_reps': '12',
+        #         'other_reps': '12',
+        #         'upperthigh_RPE': '8',
+        #         'chest_RPE': '8',
+        #         'calf_RPE': '8',
+        #         'triceps_RPE': '8',
+        #         'back_RPE': '8',
+        #         'biceps_RPE': '8',
+        #         'shoulders_RPE': '8',
+        #         'other_RPE': '8'
+        #     }
+        #     create_training_log(
+        #         pool.get_connection(), test_patient_id, test_training_data)
+        # test_reflection_data = {
+        #     'patient_id': test_patient_id,
+        #     'log_id': test_log_id,
+        #     'admin_id': admin_id,
+        #     'check_sunday': True,
+        #     'check_monday': True,
+        #     'check_tuesday': True,
+        #     'check_wednesday': True,
+        #     'check_thursday': True,
+        #     'check_friday': True,
+        #     'check_saturday': True,
+        #     'comments_sunday': 'Good',
+        #     'comments_monday': 'Good',
+        #     'comments_tuesday': 'Good',
+        #     'comments_wednesday': 'Good',
+        #     'comments_thursday': 'Good',
+        #     'comments_friday': 'Good',
+        #     'comments_saturday': 'Good'
+        # }
+        # create_reflection_log(
+        #     pool.get_connection(), test_patient_id, test_reflection_data)
+        # setup_cursor.execute('SELECT COUNT(*) FROM exc_logs;')
+        # print('exc_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
+        # setup_cursor.execute('SELECT COUNT(*) FROM training_logs;')
+        # print('training_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
+        # setup_cursor.execute(
+        #     'SELECT COUNT(*) FROM exc_training_reflection_logs;')
+        # print('reflection_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
+        # # create sample nutrition log
+        # test_nutrition_data = {
+        #     'food': 'Test',
+        #     'calories': 200,
+        #     'fat': 10,
+        #     'protein': 20,
+        #     'carbs': 100,
+        #     'total_sugar': 50,
+        #     'amount': 1
+        # }
+        # create_nutrition_log(pool.get_connection(), test_patient_id, test_nutrition_data)
+        # setup_cursor.execute('SELECT * FROM nutrition_logs;')
+        # print('nutrition_log: ', setup_cursor.fetchall())
         connection.commit()
     except mysql.connector.Error as e:
         print('Error:', str(e))
@@ -374,6 +389,6 @@ def create_test_data(connection):
 
 
 # uncomment the line below to create test data!
-# create_test_data(connection)
+create_test_data(connection)
 
 connection.close()

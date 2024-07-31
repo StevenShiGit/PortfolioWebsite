@@ -12,7 +12,7 @@ load_dotenv()
 
 connection = mysql.connector.connect(
     host='localhost',
-    user='root',
+    user=getenv("MYSQL_USER"),
     password=getenv("MYSQL_PWD"), # actual password
     database='sampledb'  # actual database name
 )
