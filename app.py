@@ -34,6 +34,7 @@ app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
     days=int(getenv("TOKEN_EXPIRY")))
+app.config['DEBUG'] = False
 
 CORS(app)
 bcrypt = Bcrypt(app)
@@ -41,9 +42,9 @@ jwt = JWTManager(app)
 
 dbconfig = {
     "host": 'localhost',
-    "user": 'root',
+    "user": getenv("MYSQL_USER"),
     "password": getenv("MYSQL_PWD"),
-    "database": 'sampledb'  # replace with actual db name
+    "database": getenv("DATABASE")  # replace with actual db name
 }
 
 pool = pooling.MySQLConnectionPool(
@@ -234,7 +235,8 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {
+                        set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
