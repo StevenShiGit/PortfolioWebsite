@@ -235,8 +235,7 @@ def modify_profile():
 
             if update_data:  # Check if there's any data to update
                 try:
-                    update_query = f"UPDATE patients SET {
-                        set_clause} WHERE id = %s"
+                    update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                     mycursor.execute(
                         update_query, update_values + [current_user_id])
                     mydb.commit()
@@ -871,4 +870,4 @@ def analyze_image():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, host="0.0.0.0", port="5001")
+    app.run(debug=True, host="0.0.0.0", port="8000")

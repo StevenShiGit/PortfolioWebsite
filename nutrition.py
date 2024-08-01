@@ -1,5 +1,6 @@
 import mysql.connector
 import datetime
+from os import getenv
 
 def get_food_info_week(data, patient_id):
     conn = mysql.connector.connect(
