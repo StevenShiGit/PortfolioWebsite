@@ -427,13 +427,14 @@ def exc_log():
 
         # logic so that app does not need to supply "log_id" or "day_number_entry" as input
         created_on_app = data.pop('created_on_app', False)
+        log_id = 0
         if created_on_app:
             current_date = date.today().isoformat()
             logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
             if len(logs) > 0:
-                data['log_id'] = logs[-1]['logs_ID']  # get latest valid result
+                log_id = logs[-1]['logs_ID']  # get latest valid result
             # otherwise create new log
-            data['log_id'] = create_log_for_app(pool.get_connection(), patient_id)
+            log_id = create_log_for_app(pool.get_connection(), patient_id)
 
             daysperweek = get_daysperweek(
                 pool.get_connection(), patient_id, log_id)
