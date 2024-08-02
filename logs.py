@@ -40,20 +40,6 @@ def get_daysperweek(db, patient_id, log_id):
     return log['daysperweek'] if log else None
 
 
-def get_log_id_for_app(db, patient_id):
-    # check for existing valid log
-    current_date = date.today().isoformat()
-    logs = get_logs_by_patient(
-        db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
-    if len(logs) > 0:
-        log_id = logs[-1]['logs_ID']  # get latest result
-        return log_id
-
-    # otherwise create new log
-    log_id = create_log_for_app(db, patient_id)
-    return log_id
-
-
 def create_log_for_app(db, patient_id):
     current_date = date.today().isoformat()
     data = {

@@ -10,7 +10,7 @@ from logger_config import logger
 
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
-    create_log_for_app, get_log_id_for_app, get_daysperweek,
+    create_log_for_app, get_daysperweek,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry_for_app, update_exc_log_by_id,
     create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
     create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
@@ -428,18 +428,21 @@ def exc_log():
         # logic so that app does not need to supply "log_id" or "day_number_entry" as input
         created_on_app = data.pop('created_on_app', False)
         if created_on_app:
-            print("made it to created_on_app")
-            log_id = get_log_id_for_app(pool.get_connection(), patient_id)
+            current_date = date.today().isoformat()
+            logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+            if len(logs) > 0:
+                data['log_id'] = logs[-1]['logs_ID']  # get latest valid result
+            # otherwise create new log
+            data['log_id'] = create_log_for_app(pool.get_connection(), patient_id)
+
             daysperweek = get_daysperweek(
                 pool.get_connection(), patient_id, log_id)
             currentDayNumber = get_day_number_entry_for_app(
                 pool.get_connection(), patient_id, log_id)
-            print(log_id, daysperweek, currentDayNumber)
             if currentDayNumber > daysperweek:
                 print("made it to currentDayNumber > daysperweek")
-                log_id = create_log_for_app(pool.get_connection(), patient_id)
+                data['log_id'] = create_log_for_app(pool.get_connection(), patient_id)
                 currentDayNumber = 1
-                print(log_id)
             data['log_id'] = log_id
             data['day_number_entry'] = currentDayNumber
 
@@ -644,7 +647,15 @@ def get_daily_exc_info():
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
     data = request.json
-    log_id = get_log_id_for_app(pool.get_connection(), patient_id)
+    
+    log_id = 0
+    current_date = date.today().isoformat()
+    logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+    if len(logs) > 0:
+        log_id = logs[-1]['logs_ID']  # get latest valid result
+    # otherwise create new log
+    log_id = create_log_for_app(pool.get_connection(), patient_id)
+    
     results = get_exc_info_week(pool.get_connection(), log_id, patient_id)
     return (results)
 
@@ -870,4 +881,4 @@ def analyze_image():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, host="0.0.0.0", port="8000")
+    app.run(debug=True, host="0.0.0.0", port="5001", host="0.0.0.0", port="8000")

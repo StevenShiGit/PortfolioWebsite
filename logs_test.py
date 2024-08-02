@@ -116,11 +116,6 @@ def test_get_end_date():
 
 test_get_end_date()
 
-# def test_get_log_id_for_app():
-#     print("### get_log_id_for_app")
-#     print(logs.get_log_id_for_app(db, patient_id))
-#     print("-------------------------")
-
 
 def test_create_log():
     print("### create_log")
