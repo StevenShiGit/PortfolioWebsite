@@ -143,6 +143,7 @@ def register():
 @app.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
+    print(data)
     if data['login_type'] == 'patient':
         email_address = data['email_address']
         password = data['password']
@@ -434,7 +435,8 @@ def exc_log():
             if len(logs) > 0:
                 log_id = logs[-1]['logs_ID']  # get latest valid result
             # otherwise create new log
-            log_id = create_log_for_app(pool.get_connection(), patient_id)
+            else:
+                log_id = create_log_for_app(pool.get_connection(), patient_id)
 
             daysperweek = get_daysperweek(
                 pool.get_connection(), patient_id, log_id)
@@ -655,7 +657,8 @@ def get_weekly_exc_info():
     if len(logs) > 0:
         log_id = logs[-1]['logs_ID']  # get latest valid result
     # otherwise create new log
-    log_id = create_log_for_app(pool.get_connection(), patient_id)
+    else:
+        log_id = create_log_for_app(pool.get_connection(), patient_id)
     
     results = get_exc_info_week(pool.get_connection(), log_id, patient_id)
     return (results)
