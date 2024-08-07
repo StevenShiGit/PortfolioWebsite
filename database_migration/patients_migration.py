@@ -2,10 +2,10 @@ import mysql.connector
 import pandas as pd
 
 db_config_new = {
-    'user': 'new_user',
-    'password': 'new_password',
-    'host': 'new_host',
-    'database': 'new_database'
+    'user': 'admin',
+    'password': 'orhc',
+    'host': 'localhost',
+    'database': 'patientportal'
 }
 
 # Connect to the old database and fetch data
