@@ -170,7 +170,6 @@ def register():
 @app.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
-
     if data['login_type'] == 'patient':
         email_address = data['email_address']
         password = data['password']
@@ -279,8 +278,7 @@ def modify_profile():
                         set_clause = ', '.join(
                             [f"{key} = %s" for key in update_data.keys()])
                         update_values = list(update_data.values())
-                        update_query = f"UPDATE patients SET {
-                            set_clause} WHERE id = %s"
+                        update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
 
                         try:
                             cursor.execute(
@@ -487,8 +485,7 @@ def exc_log():
         log_id = 0
         if created_on_app:
             current_date = date.today().isoformat()
-            logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                                       current_date}' AND logs_enddate >= '{current_date}'")
+            logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
             if len(logs) > 0:
                 log_id = logs[-1]['logs_ID']  # get latest valid result
             # otherwise create new log
@@ -711,8 +708,7 @@ def get_weekly_exc_info():
 
     log_id = 0
     current_date = date.today().isoformat()
-    logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                               current_date}' AND logs_enddate >= '{current_date}'")
+    logs = get_logs_by_patient(pool.get_connection(), patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
     if len(logs) > 0:
         log_id = logs[-1]['logs_ID']  # get latest valid result
     # otherwise create new log
@@ -961,4 +957,4 @@ def analyze_image():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port="5000")
+    app.run(debug=True, host='0.0.0.0', port="5001")
