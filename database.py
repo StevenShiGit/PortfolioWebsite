@@ -10,13 +10,6 @@ from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
 
-connection = mysql.connector.connect(
-    host='localhost',
-    user=getenv("MYSQL_USER"),
-    password=getenv("MYSQL_PWD"), # actual password
-    database='sampledb'  # actual database name
-)
-
 def clear_table(db, table):
     cursor = db.cursor()
     try:
@@ -53,16 +46,12 @@ def clear_all_tables(db):
         if has_entries: clear_table(db, table)
 
 # queries
-# select_table(connection, 'exc_logs')
-# clear_all_tables(connection)
-# cursor = connection.cursor()
-# cursor.execute("START TRANSACTION")
-# cursor.execute("UPDATE exc_logs SET exc_resting_bp = '120/80'")
-# cursor.fetchall()
-# cursor.execute("UPDATE exc_logs SET exc_active_bp = '120/80'")
-# cursor.fetchall()
-# connection.commit()
-
-select_table(connection, 'patients')
-
-connection.close()
+with mysql.connector.connect(
+    host='localhost',
+    user=getenv("MYSQL_USER"),
+    password=getenv("MYSQL_PWD"), # actual password
+    database='sampledb'  # actual database name
+) as connection:
+    with connection.cursor(dictionary=True) as cursor:
+        cursor.execute("SELECT * FROM exc_training_reflection_logs WHERE id = 97;")
+        # select_table(connection, 'patients')
