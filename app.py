@@ -55,7 +55,6 @@ pool = pooling.MySQLConnectionPool(
 
 mydb = pool.get_connection()
 
-
 @app.errorhandler(DatabaseError)
 def handle_database_error(error):
     return jsonify({"error": str(error)}), 500
@@ -957,4 +956,5 @@ def analyze_image():
 
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port="5001")
+    context = ("C:\Certbot\live\portal.oakridgesheartclinic.com\\fullchain.pem", "C:\Certbot\live\portal.oakridgesheartclinic.com\privkey.pem")
+    app.run(host='0.0.0.0', port="5001")
