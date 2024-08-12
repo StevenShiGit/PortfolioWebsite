@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS`patients` (
   `password` VARCHAR(255) NOT NULL,
   `address` VARCHAR(255) NOT NULL,
   `postal_code` VARCHAR(10) NOT NULL,
-  `biography` TEXT
+  `biography` TEXT,
+  `change_password_date` DATE
 );
 
 CREATE TABLE IF NOT EXISTS `admin` (
@@ -160,235 +161,83 @@ ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERE
 ALTER TABLE `nutrition_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 """
 
-connection = mysql.connector.connect(
+with mysql.connector.connect(
     host='localhost',
     user=getenv("MYSQL_USER"),
     password=getenv("MYSQL_PWD")
-)
+) as connection:
+    with connection.cursor() as cursor:
+        cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
 
-# first create the database
-cursor = connection.cursor()
-cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
-
-# then connect into the database
-connection = mysql.connector.connect(
+with mysql.connector.connect(
     host='localhost',
     user=getenv("MYSQL_USER"),
     password=getenv("MYSQL_PWD"),
     database="sampledb"
-)
-
-dbconfig = {
-    "host": 'localhost',
-    "user": 'root',
-    "password": getenv("MYSQL_PWD"),
-    "database": 'sampledb'
-}
-
-pool = pooling.MySQLConnectionPool(
-    pool_name="mypool",
-    pool_size=5,
-    **dbconfig
-)
-
-connection = pool.get_connection()
-
-# then make the necessary tables
+) as connection:
+    # uncomment the line below to run database setup!
+    # setup_tables(connection)
+    # uncomment the line below to run foreign key constraint setup!
+    # setup_fk_constraints(connection)
+    # uncomment the line below to create test data!
+    # create_test_data(connection)
 
 
 def setup_tables(connection):
-    cursor = connection.cursor()
-    try:
-        for result in cursor.execute(table_setup_queries, multi=True):
-            if result.with_rows:
-                print(result.fetchall())
-    except mysql.connector.Error as e:
-        print(str(e))
-    finally:
-        cursor.close()
-
-
-# uncomment the line below to run database setup!
-# setup_tables(connection)
+    with connection.cursor() as cursor:
+        try:
+            for result in cursor.execute(table_setup_queries, multi=True):
+                if result.with_rows:
+                    print(result.fetchall())
+        except mysql.connector.Error as e:
+            print(str(e))
 
 
 def setup_fk_constraints(connection):
-    cursor = connection.cursor()
-    try:
-        for result in cursor.execute(foreign_key_setup_queries, multi=True):
-            if result.with_rows:
-                print(result.fetchall())
-    except mysql.connector.Error as e:
-        print(str(e))
-    finally:
-        cursor.close()
+    with connection.cursor() as cursor:
+        try:
+            for result in cursor.execute(foreign_key_setup_queries, multi=True):
+                if result.with_rows:
+                    print(result.fetchall())
+        except mysql.connector.Error as e:
+            print(str(e))
 
 
-# uncomment the line below to run foreign key constraint setup!
-# setup_fk_constraints(connection)
-
-
-# then create test data to be able to use the application
 def create_test_data(connection):
-    setup_cursor = connection.cursor(dictionary=True)
-    try:
-        setup_cursor.execute("START TRANSACTION;")
-        # create valid admin user with login details: username=admin, password=admin
-        setup_cursor.execute(
-            "INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
-        setup_cursor.execute('SELECT id FROM admin;')
-        admin_id = setup_cursor.fetchone()['id']
-        print('admin id: ', admin_id)
-        # create test patient user with login details: email=test@test.com, password=test
-        test_patient_data = {
-            'first_name': 'John',
-            'last_name': 'Doe',
-            'birth_date': '1970-01-01',
-            'gender': 'Male',
-            'healthcard_number': '1234-567-890',
-            'phone_number': '123-456-7890',
-            'email_address': 'test@test.com',
-            'password': '$2b$12$As8EjDCv96xBJJWiQAwSGewpBp1TJLFbj.2WgioCLMRujq4EbfvAW',
-            'address': '1 John St',
-            'postal_code': 'A1B 2C3'
-        }
-        patient_columns_string = ','.join(
-            [column for column in test_patient_data.keys()])
-        test_patient_params = tuple(test_patient_data.values())
-        patient_values_string = ','.join(
-            ["%s" for i in range(len(test_patient_params))])
-        test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({patient_values_string});"
-        setup_cursor.execute(test_patient_query, test_patient_params)
-        setup_cursor.fetchall()
-        setup_cursor.execute("SELECT id FROM patients;")
-        test_patient_id = setup_cursor.fetchone()['id']
-        print('test patient id: ', test_patient_id)
-        # create a valid sample log for this user
-        # test_log_data = {
-        #     'logs_STATUS': 'Accessible',
-        #     'logs_NAME': 'Test Log',
-        #     'admin_id': admin_id,
-        #     'patient_id': test_patient_id,
-        #     'logs_startdate': str(date.today()),
-        #     'logs_enddate': str(date.today() + timedelta(days=7)),
-        #     'daysperweek': 7,
-        #     'target_HR': '80 to 100 bpm',
-        #     'prescription': 'Jog 3 km in 50 min. for 7 days per week',
-        #     'other_comments': 'Test log',
-        #     'created_on_app': False,
-        #     'final_comments': 'Final comments',
-        #     'other_exercise_Name': 'Sit Up'
-        # }
-        # create_log(pool.get_connection(), test_patient_id, test_log_data)
-        # setup_cursor.execute("SELECT logs_ID FROM logs;")
-        # test_log_id = setup_cursor.fetchone()['logs_ID']
-        # print('test log id: ', test_log_id)
-        # for day in range(1, 8):
-        #     test_exc_data = {
-        #         'patient_id': test_patient_id,
-        #         'log_id': test_log_id,
-        #         'admin_id': admin_id,
-        #         'day_number_entry': day,
-        #         'exc_date': str(date.today() + timedelta(days=day-1)),
-        #         'exc_weight': '70',
-        #         'exc_type': 'Jog',
-        #         'exc_distance': '20',
-        #         'exc_duration': '60',
-        #         'exc_resting_hr': '60',
-        #         'exc_active_hr': '100',
-        #         'exc_resting_bp': '120/80',
-        #         'exc_active_bp': '140/90',
-        #         'exc_RPE': '8',
-        #         'exc_RTC': 'Yes',
-        #         'exc_row_comments': 'It was fun',
-        #         'exc_pre_BS': '6.9',
-        #         'exc_post_BS': '5.5'
-        #     }
-        #     create_exc_log(pool.get_connection(), test_patient_id, test_exc_data)
-        #     test_training_data = {
-        #         'patient_id': test_patient_id,
-        #         'log_id': test_log_id,
-        #         'admin_id': admin_id,
-        #         'day_number_entry': day,
-        #         'date_entry': str(date.today() + timedelta(days=day-1)),
-        #         'sets_entry': '2',
-        #         'upperthigh_weightcolor': 'Green',
-        #         'chest_weightcolor': 'Green',
-        #         'calf_weightcolor': 'Green',
-        #         'triceps_weightcolor': 'Green',
-        #         'back_weightcolor': 'Green',
-        #         'biceps_weightcolor': 'Green',
-        #         'shoulders_weightcolor': 'Green',
-        #         'other_weightcolor': 'Green',
-        #         'upperthigh_reps': '12',
-        #         'chest_reps': '12',
-        #         'calf_reps': '12',
-        #         'triceps_reps': '12',
-        #         'back_reps': '12',
-        #         'biceps_reps': '12',
-        #         'shoulders_reps': '12',
-        #         'other_reps': '12',
-        #         'upperthigh_RPE': '8',
-        #         'chest_RPE': '8',
-        #         'calf_RPE': '8',
-        #         'triceps_RPE': '8',
-        #         'back_RPE': '8',
-        #         'biceps_RPE': '8',
-        #         'shoulders_RPE': '8',
-        #         'other_RPE': '8'
-        #     }
-        #     create_training_log(
-        #         pool.get_connection(), test_patient_id, test_training_data)
-        # test_reflection_data = {
-        #     'patient_id': test_patient_id,
-        #     'log_id': test_log_id,
-        #     'admin_id': admin_id,
-        #     'check_sunday': True,
-        #     'check_monday': True,
-        #     'check_tuesday': True,
-        #     'check_wednesday': True,
-        #     'check_thursday': True,
-        #     'check_friday': True,
-        #     'check_saturday': True,
-        #     'comments_sunday': 'Good',
-        #     'comments_monday': 'Good',
-        #     'comments_tuesday': 'Good',
-        #     'comments_wednesday': 'Good',
-        #     'comments_thursday': 'Good',
-        #     'comments_friday': 'Good',
-        #     'comments_saturday': 'Good'
-        # }
-        # create_reflection_log(
-        #     pool.get_connection(), test_patient_id, test_reflection_data)
-        # setup_cursor.execute('SELECT COUNT(*) FROM exc_logs;')
-        # print('exc_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        # setup_cursor.execute('SELECT COUNT(*) FROM training_logs;')
-        # print('training_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        # setup_cursor.execute(
-        #     'SELECT COUNT(*) FROM exc_training_reflection_logs;')
-        # print('reflection_logs rows:', setup_cursor.fetchone()['COUNT(*)'])
-        # # create sample nutrition log
-        # test_nutrition_data = {
-        #     'food': 'Test',
-        #     'calories': 200,
-        #     'fat': 10,
-        #     'protein': 20,
-        #     'carbs': 100,
-        #     'total_sugar': 50,
-        #     'amount': 1
-        # }
-        # create_nutrition_log(pool.get_connection(), test_patient_id, test_nutrition_data)
-        # setup_cursor.execute('SELECT * FROM nutrition_logs;')
-        # print('nutrition_log: ', setup_cursor.fetchall())
-        connection.commit()
-    except mysql.connector.Error as e:
-        print('Error:', str(e))
-        connection.rollback()
-    finally:
-        setup_cursor.close()
-
-
-# uncomment the line below to create test data!
-create_test_data(connection)
-
-connection.close()
+    with connection.cursor(dictionary=True) as setup_cursor:
+        try:
+            setup_cursor.execute("START TRANSACTION;")
+            # create valid admin user with login details: username=admin, password=admin
+            setup_cursor.execute(
+                "INSERT INTO admin (username, password) VALUES ('admin', '$2b$12$QpVsROklMPOQ7YsnhQJ6h.Mqr89zA59Xag9DEQj4Ow9Wld7PKLLXG')")
+            setup_cursor.execute('SELECT id FROM admin;')
+            admin_id = setup_cursor.fetchone()['id']
+            print('admin id: ', admin_id)
+            # create test patient user with login details: email=test@test.com, password=test
+            test_patient_data = {
+                'first_name': 'John',
+                'last_name': 'Doe',
+                'birth_date': '1970-01-01',
+                'gender': 'Male',
+                'healthcard_number': '1234-567-890',
+                'phone_number': '123-456-7890',
+                'email_address': 'test@test.com',
+                'password': '$2b$12$As8EjDCv96xBJJWiQAwSGewpBp1TJLFbj.2WgioCLMRujq4EbfvAW',
+                'address': '1 John St',
+                'postal_code': 'A1B 2C3'
+            }
+            patient_columns_string = ','.join(
+                [column for column in test_patient_data.keys()])
+            test_patient_params = tuple(test_patient_data.values())
+            patient_values_string = ','.join(
+                ["%s" for i in range(len(test_patient_params))])
+            test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({patient_values_string});"
+            setup_cursor.execute(test_patient_query, test_patient_params)
+            setup_cursor.fetchall()
+            setup_cursor.execute("SELECT id FROM patients;")
+            test_patient_id = setup_cursor.fetchone()['id']
+            print('test patient id: ', test_patient_id)
+            connection.commit()
+        except mysql.connector.Error as e:
+            print('Error:', str(e))
+            connection.rollback()

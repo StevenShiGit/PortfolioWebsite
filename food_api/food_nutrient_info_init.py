@@ -60,42 +60,40 @@ for i, row in result.iterrows():
 print(result)
 
 # Connect to the MySQL database
-connection = mysql.connector.connect(
+with mysql.connector.connect(
     host='localhost',
     user=getenv("MYSQL_USER"),
     password=getenv("MYSQL_PWD"),
     database=getenv("DATABASE")
-)
+) as connection:
+    with connection.cursor() as cursor:
+        try:
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS food_nutrient_info (
+                food_code INT PRIMARY KEY,
+                food_description TEXT,
+                calories FLOAT,
+                fat FLOAT,
+                protein FLOAT,
+                carbs FLOAT,
+                total_sugar FLOAT,
+                serving_sizes TEXT,
+                created_by_user BOOLEAN DEFAULT 0, 
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """)
 
-cursor = connection.cursor()
+            insert_query = """
+            INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """
 
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS food_nutrient_info (
-    food_code INT PRIMARY KEY,
-    food_description TEXT,
-    calories FLOAT,
-    fat FLOAT,
-    protein FLOAT,
-    carbs FLOAT,
-    total_sugar FLOAT,
-    serving_sizes TEXT,
-    created_by_user BOOLEAN DEFAULT 0, 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-""")
+            # Insert the dataframe records into the table
+            for row in result.itertuples(index=False):
+                cursor.execute(insert_query, tuple(row))
 
-insert_query = """
-INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-"""
-
-# Insert the dataframe records into the table
-for row in result.itertuples(index=False):
-    cursor.execute(insert_query, tuple(row))
-
-# Commit the transaction
-connection.commit()
-
-# Close the cursor and connection
-cursor.close()
-connection.close()
+            # Commit the transaction
+            connection.commit()
+        except:
+            connection.rollback()
+            print("Error while creating table or inserting data for food_api")

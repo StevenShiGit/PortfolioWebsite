@@ -1,7 +1,7 @@
 from mysql.connector import Error
 from datetime import timedelta, date
 from datetime import datetime
-from database_error import DatabaseError
+from errors import InputError, DatabaseError
 import json
 """
 Frontend adds this to data:
@@ -47,45 +47,40 @@ def create_nutrition_log(db, patient_id, data):
     if 'unit' not in data:
         data['unit'] = '1 Serving'
 
-    nutrition_cursor = db.cursor()
-
-    try:
-        query = """ INSERT INTO nutrition_logs 
-                    (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
-
-        values = (data['patient_id'], data['date'], data['food'], data['calories'], data['fat'],
-                  data['protein'], data['carbs'], data['total_sugar'], data['amount'], data['unit'])
-        nutrition_cursor.execute("START TRANSACTION")
-        nutrition_cursor.execute(query, values)
-        db.commit()
-        nutrition_id = nutrition_cursor.lastrowid
-    except Error as e:
-        db.rollback()
-        raise DatabaseError("Failed to create exercise log") from e
-    finally:
-        nutrition_cursor.close()
-        db.close()
+    query = """ INSERT INTO nutrition_logs 
+                (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) 
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
+    values = (data['patient_id'], data['date'], data['food'], data['calories'], data['fat'],
+            data['protein'], data['carbs'], data['total_sugar'], data['amount'], data['unit'])
+    nutrition_id = None
+    with db.cursor() as nutrition_cursor:
+        try:
+            nutrition_cursor.execute("START TRANSACTION")
+            nutrition_cursor.execute(query, values)
+            db.commit()
+            nutrition_id = nutrition_cursor.lastrowid
+        except Error as e:
+            db.rollback()
+            logger.error(f"Failed to create nutrition log: {e}")
+            raise DatabaseError("Failed to create exercise log") from e
     return nutrition_id
 
 
 def get_nutrition_logs_by_patient(db, patient_id, where="1=1"):
     data = []
     query = "SELECT * FROM nutrition_logs WHERE patient_id = %s and " + where + ";"
-    nutrition_cursor = db.cursor(dictionary=True)
-    try:
-        nutrition_cursor.execute(query, (patient_id,))
-        data = nutrition_cursor.fetchall()
+    with db.cursor(dictionary=True) as nutrition_cursor:
+        try:
+            nutrition_cursor.execute(query, (patient_id,))
+            data = nutrition_cursor.fetchall()
 
-        for row in data:
-            if 'date' in row and isinstance(row['date'], date):
-                row['date'] = row['date'].isoformat()
+            for row in data:
+                if 'date' in row and isinstance(row['date'], date):
+                    row['date'] = row['date'].isoformat()
 
-    except Error as e:
-        raise DatabaseError("Failed to get nutrition logs") from e
-    finally:
-        nutrition_cursor.close()
-        db.close()
+        except Error as e:
+            logger.error(f"Failed to get nutrition logs: {e}")
+            raise DatabaseError("Failed to get nutrition logs") from e
     return data
 
 
@@ -103,42 +98,35 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
         WHERE 
             patient_id = %s AND date BETWEEN %s AND %s;
     """
-    nutrition_cursor = db.cursor(dictionary=True)
-    try:
-        nutrition_cursor.execute(query, (patient_id, start_date, end_date))
-        totals = nutrition_cursor.fetchone()
-
-    except Error as e:
-        raise DatabaseError("Failed to get weekly totals") from e
-    finally:
-        nutrition_cursor.close()
-        db.close()
+    with db.cursor(dictionary=True) as nutrition_cursor:
+        try:
+            nutrition_cursor.execute(query, (patient_id, start_date, end_date))
+            totals = nutrition_cursor.fetchone()
+        except Error as e:
+            logger.error(f"Failed to get weekly totals: {e}")
+            raise DatabaseError("Failed to get weekly totals") from e
 
     for key in totals:
         if totals[key] is None:
             totals[key] = 0
         else:
             totals[key] = round(totals[key], 2)
-    print(totals)
     return totals
 
 
 def get_nutrition_log_by_id(db, patient_id, nutrition_id):
     data = []
     query = "SELECT * FROM nutrition_logs WHERE patient_id = %s and id = %s;"
-    nutrition_cursor = db.cursor(dictionary=True)
-    try:
-        nutrition_cursor.execute(query, (patient_id, nutrition_id))
-        data = nutrition_cursor.fetchone()
+    with db.cursor(dictionary=True) as nutrition_cursor:
+        try:
+            nutrition_cursor.execute(query, (patient_id, nutrition_id))
+            data = nutrition_cursor.fetchone()
 
-        if data:
-            data['date'] = data['date'].isoformat()
+            if data:
+                data['date'] = data['date'].isoformat()
 
-    except Error as e:
-        raise DatabaseError("Failed to get nutrition log") from e
-    finally:
-        nutrition_cursor.close()
-        db.close()
+        except Error as e:
+            raise DatabaseError("Failed to get nutrition log") from e
     return data
 
 
@@ -149,64 +137,56 @@ def update_nutrition_log_by_id(db, patient_id, data):
 
     id = data.pop('id', None)
     if id is None or patient_id is None:
-        print("Either patient id or log id wasn't provided for update")
-        return False
+        logger.error("Either patient id or log id wasn't provided for update")
+        raise InputError("Either patient id or log id wasn't provided for update")
 
     for column, value in data.items():
         update_parts.append(f"{column} = %s")
         update_params.append(value)
 
     if not update_parts:
-        print("No data provided for update")
-        return False
+        logger.error("No data provided for update")
+        raise InputError("No data provided for nutrition log update")
 
     update_query = "UPDATE nutrition_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
-    update_cursor = db.cursor()
-
-    try:
-        update_cursor.execute("START TRANSACTION")
-        update_cursor.execute(update_query, tuple(update_params))
-        db.commit()
-    except Error as e:
-        db.rollback()
-        raise DatabaseError("Failed to update nutrition log") from e
-    finally:
-        update_cursor.close()
-        db.close()
-
-    return True
+    
+    with db.cursor() as update_cursor:
+        try:
+            update_cursor.execute("START TRANSACTION")
+            update_cursor.execute(update_query, tuple(update_params))
+            db.commit()
+        except Error as e:
+            db.rollback()
+            logger.error(f"Failed to update nutrition log: {e}")
+            raise DatabaseError("Failed to update nutrition log") from e
+    return
 
 
 def delete_nutrition_log_by_id(db, patient_id, nutrition_id):
     query = "DELETE FROM nutrition_logs WHERE patient_id = %s and id = %s;"
-    delete_cursor = db.cursor()
-
-    try:
-        delete_cursor.execute("START TRANSACTION")
-        delete_cursor.execute(query, (patient_id, nutrition_id))
-        db.commit()
-    except Error as e:
-        db.rollback()
-        raise DatabaseError("Failed to delete nutrition log") from e
-    finally:
-        delete_cursor.close()
-        db.close()
+    with db.cursor() as delete_cursor:
+        try:
+            delete_cursor.execute("START TRANSACTION")
+            delete_cursor.execute(query, (patient_id, nutrition_id))
+            db.commit()
+        except Error as e:
+            db.rollback()
+            logger.error(f"Failed to delete nutrition log: {e}")
+            raise DatabaseError("Failed to delete nutrition log") from e
     return True
 
 
 def find_max_food_code(db):
     query = "SELECT MAX(food_code) FROM food_nutrient_info;"
-    cursor = db.cursor()
-    try:
-        cursor.execute(query)
-        max_food_code = cursor.fetchone()[0]
-    except Error as e:
-        raise DatabaseError("Failed to find max food code") from e
-    finally:
-        cursor.close()
-        db.close()
+    with db.cursor() as cursor:
+        try:
+            cursor.execute(query)
+            max_food_code = cursor.fetchone()[0]
+        except Error as e:
+            logger.error(f"Failed to find max food code: {e}")
+            raise DatabaseError("Failed to find max food code") from e
     return max_food_code
 
 
@@ -227,26 +207,25 @@ def insert_user_created_food(db, data):
         data['unit'] = json.dumps({'1 Serving': 1})
     else:
         data['unit'] = json.dumps({f"{data['unit']}": 1})
-    food_nutrient_info = db.cursor()
-    print(data)
+    
+    query = """ INSERT INTO food_nutrient_info 
+            (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
-    try:
-        query = """ INSERT INTO food_nutrient_info 
-                    (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user) 
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
-
-        values = (data['food_code'], data['food'], data['calories'], data['fat'],
-                  data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
-        food_nutrient_info.execute("START TRANSACTION")
-        food_nutrient_info.execute(query, values)
-        db.commit()
-        nutrition_id = food_nutrient_info.lastrowid
-    except Error as e:
-        db.rollback()
-        raise DatabaseError("Failed to add food to database") from e
-    finally:
-        food_nutrient_info.close()
-        db.close()
+    values = (data['food_code'], data['food'], data['calories'], data['fat'],
+            data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
+    
+    nutrition_id = None
+    with db.cursor() as food_nutrient_info:
+        try:
+            food_nutrient_info.execute("START TRANSACTION")
+            food_nutrient_info.execute(query, values)
+            db.commit()
+            nutrition_id = food_nutrient_info.lastrowid
+        except Error as e:
+            db.rollback()
+            logger.error(f"Failed to add food to database: {e}")
+            raise DatabaseError("Failed to add food to database") from e
     return nutrition_id
 
 
@@ -291,27 +270,24 @@ def get_weekly_macronutrient_totals(db, patient_id, start_date, end_date):
             date;
     """
 
-    cursor = db.cursor(dictionary=True)
-    try:
-        cursor.execute(query, (patient_id, start_date.strftime(
-            '%Y-%m-%d'), end_date.strftime('%Y-%m-%d')))
-        results = cursor.fetchall()
+    with db.cursor(dictionary=True) as cursor:
+        try:
+            cursor.execute(query, (patient_id, start_date.strftime(
+                '%Y-%m-%d'), end_date.strftime('%Y-%m-%d')))
+            results = cursor.fetchall()
 
-        # Populate the date_range dictionary with actual data
-        for row in results:
-            date_str = row['date'].strftime('%Y-%m-%d')
-            if date_str in date_range:
-                date_range[date_str]['calories'] = row['total_calories']
-                date_range[date_str]['protein'] = row['total_protein']
-                date_range[date_str]['fat'] = row['total_fat']
-                date_range[date_str]['carbs'] = row['total_carbs']
+            # Populate the date_range dictionary with actual data
+            for row in results:
+                date_str = row['date'].strftime('%Y-%m-%d')
+                if date_str in date_range:
+                    date_range[date_str]['calories'] = row['total_calories']
+                    date_range[date_str]['protein'] = row['total_protein']
+                    date_range[date_str]['fat'] = row['total_fat']
+                    date_range[date_str]['carbs'] = row['total_carbs']
 
-    except Error as e:
-        print(f"Error: {e}")
-        return None
-    finally:
-        cursor.close()
-        db.close()
+        except Error as e:
+            logger.error(f"Failed to get weekly macronutrient totals: {e}")
+            raise DatabaseError("Failed to get weekly macronutrient totals") from e
 
     # Fill the totals dictionary with the date_range data
     totals['dates'] = sorted(date_range.keys())
