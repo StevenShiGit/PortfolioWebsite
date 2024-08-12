@@ -703,11 +703,6 @@ def get_food_nutrient_info():
             nutrient_info["serving_sizes"] = json.loads(
                 nutrient_info["serving_sizes"])
         return jsonify(nutrient_info)
-    except Exception as e:
-        logger.error(
-            "ERROR at /food_nutrient_info fetching nutrient data: %s", e)
-        raise DatabaseError(
-            "ERROR at /food_nutrient_info fetching nutrient data") from e
 
 
 @app.route('/weekly_macronutrient_data', methods=['GET'])
