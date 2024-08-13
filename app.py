@@ -860,6 +860,25 @@ def get_patients_admin():
                     "ERROR at /get_patients_admin fetching patient data: %s", e)
                 raise DatabaseError(
                     "ERROR at /get_patients_admin fetching patient data") from e
+            
+@app.route('get_name', methods=['GET'])
+@jwt_required()
+def get_name():
+    data = request.json
+    patient_id = get_jwt_identity()
+    with pool.get_connection() as db:
+        with db.cursor(dictionary=True) as cursor:
+            try:
+                sql = "SELECT first_name FROM patients where patient_id = %s"
+                values = [patient_id]
+                cursor.execute(sql, values)
+                first_name = cursor.fetchall()
+                return jsonify(first_name)
+            except Exception as e:
+                logger.error(
+                    "ERROR at /get_name fetching patient data: %s", e)
+                raise DatabaseError(
+                    "ERROR at /get_name fetching patient data") from e
 
 
 @app.route('/analyze-image', methods=['POST'])
