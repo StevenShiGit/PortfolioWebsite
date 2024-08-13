@@ -111,20 +111,20 @@ def delete_patient():
     data = request.get_json()
     patient_id = data['patient_id']
 
-    try:
-        with mydb.cursor(dictionary=True) as cursor:
-            cursor.execute(
-                "SELECT * FROM patients WHERE id = %s", (patient_id,))
-            patient = cursor.fetchone()
+    with pool.get_connection() as db:
+        with db.cursor(dictionary=True) as cursor:
+            try:
+                cursor.execute(
+                    "SELECT * FROM patients WHERE id = %s", (patient_id,))
+                patient = cursor.fetchone()
 
-            if not patient:
-                return jsonify({"msg": "Patient not found!"}), 404
+                if not patient:
+                    return jsonify({"msg": "Patient not found!"}), 404
 
-            cursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
-            mydb.commit()
-    except Exception as e:
-        return jsonify({"msg": f"An error occurred: {str(e)}"}), 500
-
+                cursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
+                db.commit()
+            except Exception as e:
+                return jsonify({"msg": f"An error occurred: {str(e)}"}), 500
     return jsonify({"msg": "Patient deleted successfully!"}), 200
 
 
@@ -215,6 +215,25 @@ def login():
                 return jsonify({"msg": "Invalid email or password"}), 401
             else:
                 return jsonify({"msg": "Invalid login type or no login type provided."}), 400
+
+
+@app.route('/get_name', methods=['GET'])
+@jwt_required()
+def get_name():
+    patient_id = get_jwt_identity()
+    with pool.get_connection() as db:
+        with db.cursor(dictionary=True) as cursor:
+            try:
+                sql = "SELECT first_name FROM patients where id = %s"
+                values = [patient_id]
+                cursor.execute(sql, values)
+                first_name = cursor.fetchone()
+                return jsonify(first_name)
+            except Exception as e:
+                logger.error(
+                    "ERROR at /get_name fetching patient data: %s", e)
+                raise DatabaseError(
+                    "ERROR at /get_name fetching patient data") from e
 
 
 @app.route('/modify-profile', methods=['GET', 'POST'])
