@@ -1058,6 +1058,4 @@ def openai_image_analysis():
 
 
 if __name__ == '__main__':
-    context = ("C:\Certbot\live\portal.oakridgesheartclinic.com\\fullchain.pem",
-               "C:\Certbot\live\portal.oakridgesheartclinic.com\privkey.pem")
     app.run(host='0.0.0.0', port="5001")
