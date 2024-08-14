@@ -1,12 +1,20 @@
-from flask import Flask, request, jsonify, session, flash, redirect, url_for, render_template
+from flask_jwt_extended import jwt_required
+from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify
 from mysql.connector import pooling
-from flask_bcrypt import Bcrypt, generate_password_hash, check_password_hash
-from flask_jwt_extended import JWTManager, create_access_token, create_refresh_token, jwt_required, get_jwt_identity, get_jwt
+from flask_bcrypt import Bcrypt
+from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
 import mysql.connector
 from datetime import timedelta, date, datetime
 import requests
 from logger_config import logger
+from openai import OpenAI
+import re
+from werkzeug.utils import secure_filename
+import os
+import tempfile
+import base64
 
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
@@ -39,6 +47,8 @@ app.config['DEBUG'] = False
 CORS(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
+client = OpenAI(
+    api_key=getenv("OPENAI_API_KEY"))
 
 dbconfig = {
     "host": 'localhost',
@@ -62,6 +72,7 @@ def handle_database_error(error):
 @app.errorhandler(InputError)
 def handle_input_error(error):
     return jsonify({"msg": str(error)}), 400
+
 
 @app.route('/')
 def index():
@@ -121,7 +132,8 @@ def delete_patient():
                 if not patient:
                     return jsonify({"msg": "Patient not found!"}), 404
 
-                cursor.execute("DELETE FROM patients WHERE id = %s", (patient_id,))
+                cursor.execute(
+                    "DELETE FROM patients WHERE id = %s", (patient_id,))
                 db.commit()
             except Exception as e:
                 return jsonify({"msg": f"An error occurred: {str(e)}"}), 500
@@ -142,7 +154,8 @@ def register():
     address = data['address']
     postal_code = data['postal_code']
     biography = data['biography']
-    change_password_date = date.today() + timedelta(days=365) # make users change password yearly since we don't use 2FA
+    # make users change password yearly since we don't use 2FA
+    change_password_date = date.today() + timedelta(days=365)
 
     hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
 
@@ -164,7 +177,7 @@ def register():
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
                 values = (email_address, hashed_password, first_name, last_name, healthcard_number,
-                        birth_date, gender, phone_number, address, postal_code, biography, change_password_date)
+                          birth_date, gender, phone_number, address, postal_code, biography, change_password_date)
 
                 cursor.execute(query, values)
                 db.commit()
@@ -182,14 +195,14 @@ def login():
             if data['login_type'] == 'patient':
                 email_address = data['email_address']
                 password = data['password']
-        
+
                 cursor.execute(
                     "SELECT * FROM patients WHERE email_address = %s", (email_address,))
                 user = cursor.fetchone()
 
                 if not user:
                     return jsonify({"msg": "Email not found"}), 401
-                
+
                 if user and bcrypt.check_password_hash(user['password'], password):
                     access_token = create_access_token(
                         identity=user['id'], additional_claims={"role": "patient"})
@@ -243,7 +256,7 @@ def modify_profile():
         with db.cursor(dictionary=True) as cursor:
             current_user_id = get_jwt_identity()
             cursor.execute("SELECT * FROM patients WHERE id = %s",
-                            (current_user_id,))
+                           (current_user_id,))
             user = cursor.fetchone()
             if not user:
                 return jsonify({"msg": "User not found"}), 404
@@ -261,14 +274,14 @@ def modify_profile():
                     "biography": user['biography']
                 }
                 return jsonify(user_data), 200
-            
+
             if request.method == 'POST':
                 data = request.get_json()
                 update_fields = ['first_name', 'last_name',
-                                'email_address', 'phone_number', 'address', 'postal_code', 'healthcard_number',
-                                'birth_date', 'gender', 'biography']
+                                 'email_address', 'phone_number', 'address', 'postal_code', 'healthcard_number',
+                                 'birth_date', 'gender', 'biography']
                 update_data = {key: data[key]
-                                for key in update_fields if key in data}
+                               for key in update_fields if key in data}
 
                 if 'birth_date' in update_data:
                     update_data['birth_date'] = datetime.strptime(
@@ -280,7 +293,8 @@ def modify_profile():
                     [f"{key} = %s" for key in update_data.keys()])
                 update_values = list(update_data.values())
 
-                update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                update_query = f"UPDATE patients SET {
+                    set_clause} WHERE id = %s"
                 try:
                     cursor.execute(
                         update_query, update_values + [current_user_id])
@@ -299,27 +313,28 @@ def change_password():
     old_password = data.get('current_password')
     new_password = data.get('new_password')
     force_change = data.get('force_change')
-    
+
     if not (old_password and new_password):
         return jsonify({"msg": "Missing old or new password"}), 400
 
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
             cursor.execute("SELECT * FROM patients WHERE id = %s",
-                            (current_user_id,))
+                           (current_user_id,))
             user = cursor.fetchone()
-            
-            if not user: 
+
+            if not user:
                 return jsonify({"msg": "User not found"}), 404
 
             if bcrypt.check_password_hash(user['password'], new_password):
                 return jsonify({"msg": "New password cannot be the same as the old password"}), 400
-            
-            can_change_password = bcrypt.check_password_hash(user['password'], old_password) or force_change
-            
+
+            can_change_password = bcrypt.check_password_hash(
+                user['password'], old_password) or force_change
+
             if not can_change_password:
                 return jsonify({"msg": "Incorrect old password"}), 401
-            
+
             hashed_password = bcrypt.generate_password_hash(
                 new_password).decode('utf-8')
             change_password_date = date.today() + timedelta(days=365)
@@ -357,8 +372,10 @@ def log():
                 if not log:
                     return jsonify({"msg": f"Log with id {logs_ID} not found"}), 404
                 exc_logs = get_exc_logs_by_id(db, patient_id, logs_ID)
-                training_logs = get_training_logs_by_id(db, patient_id, logs_ID)
-                reflection_log = get_reflection_log_by_id(db, patient_id, logs_ID)
+                training_logs = get_training_logs_by_id(
+                    db, patient_id, logs_ID)
+                reflection_log = get_reflection_log_by_id(
+                    db, patient_id, logs_ID)
 
                 return jsonify({
                     "log": log,
@@ -400,7 +417,7 @@ def log():
                         "day_number_entry": day,
                         "date_entry": curr_date
                     }
-                    create_training_log(db,patient_id, training_data)
+                    create_training_log(db, patient_id, training_data)
 
                     curr_date += timedelta(days=1)
 
@@ -408,7 +425,7 @@ def log():
                     'patient_id': patient_id,
                     'log_id': log_id,
                 }
-                create_reflection_log(db,patient_id, reflection_data)
+                create_reflection_log(db, patient_id, reflection_data)
 
                 return jsonify({"id": log_id}), 201
 
@@ -468,11 +485,13 @@ def exc_log():
         if created_on_app:
             current_date = date.today().isoformat()
             with pool.get_connection() as db:
-                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
+                                           current_date}' AND logs_enddate >= '{current_date}'")
                 if len(logs) > 0:
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
-                else: log_id = create_log_for_app(db, patient_id)
+                else:
+                    log_id = create_log_for_app(db, patient_id)
 
                 daysperweek = get_daysperweek(db, patient_id, log_id)
                 currentDayNumber = get_day_number_entry(db, patient_id, log_id)
@@ -509,8 +528,10 @@ def exc_log():
         data = request.get_json()
         with pool.get_connection() as db:
             if (isinstance(data, list)):
-                for row in data: update_exc_log_by_id(db, patient_id, row)
-            else: update_exc_log_by_id(db, patient_id, data)
+                for row in data:
+                    update_exc_log_by_id(db, patient_id, row)
+            else:
+                update_exc_log_by_id(db, patient_id, data)
         return jsonify({"msg": "Successfully updated exercise log"}), 200
 
 
@@ -524,7 +545,7 @@ def other_exercise():
         exercise = data.get('exercise')
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
-        
+
         mandatory_fields = [logs_ID, exercise, patient_id]
         for field in mandatory_fields:
             if not field:
@@ -557,7 +578,7 @@ def training_log():
             if not training_log_id:
                 return jsonify({"msg": "An error occurred while creating training log"}), 500
             return jsonify({"training_log_id": training_log_id}), 201
-    
+
     if request.method == "GET":
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
@@ -578,8 +599,10 @@ def training_log():
         data = request.get_json()
         with pool.get_connection() as db:
             if (isinstance(data, list)):
-                for row in data: update_training_log_by_id(db, patient_id, row)
-            else: update_training_log_by_id(db, patient_id, data)
+                for row in data:
+                    update_training_log_by_id(db, patient_id, row)
+            else:
+                update_training_log_by_id(db, patient_id, data)
         return jsonify({"msg": "Successfully updated training log"}), 200
 
 
@@ -624,7 +647,7 @@ def reflection_log():
         patient_id = get_jwt_identity(
         ) if claims['role'] == 'patient' else request.args.get('patient_id')
         data = request.get_json()
-        
+
         with pool.get_connection() as db:
             update_reflection_log_by_id(db, patient_id, data)
             return jsonify({"msg": "Successfully updated reflection log"}), 200
@@ -659,11 +682,12 @@ def get_daily_exc_info():
 @jwt_required()
 def get_weekly_exc_info():
     patient_id = get_jwt_identity()
-    
+
     log_id = 0
     current_date = date.today().isoformat()
     with pool.get_connection() as db:
-        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
+                                   current_date}' AND logs_enddate >= '{current_date}'")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
@@ -698,7 +722,8 @@ def get_food_list():
                 return jsonify(foods)
             except Exception as e:
                 logger.error("ERROR at /food_list fetching food data: %s", e)
-                raise DatabaseError("ERROR at /food_list fetching food data") from e
+                raise DatabaseError(
+                    "ERROR at /food_list fetching food data") from e
 
 
 @app.route('/food_nutrient_info', methods=['GET'])
@@ -737,7 +762,8 @@ def weekly_nutrition_data():
     end_date = datetime.now()
     start_date = end_date - timedelta(days=6)
     with pool.get_connection() as db:
-        weekly_totals = get_weekly_macronutrient_totals(db, patient_id, start_date, end_date)
+        weekly_totals = get_weekly_macronutrient_totals(
+            db, patient_id, start_date, end_date)
         return jsonify(weekly_totals), 200
 
 
@@ -767,28 +793,40 @@ def nutrition_logs():
             week_end_sql = week_end.strftime('%Y-%m-%d')
 
             with pool.get_connection() as db:
-                weekly_totals = get_weekly_totals(db, patient_id, week_start_sql, week_end_sql)
+                weekly_totals = get_weekly_totals(
+                    db, patient_id, week_start_sql, week_end_sql)
                 return jsonify({"weekly_totals": weekly_totals}), 200
         else:
             with pool.get_connection() as db:
-                logs = get_nutrition_logs_by_patient(db, patient_id, f"date = '{sql_date}'")
+                logs = get_nutrition_logs_by_patient(
+                    db, patient_id, f"date = '{sql_date}'")
                 return jsonify({"data": logs}), 200
 
     if request.method == "POST":
         data = request.get_json()
+        if isinstance(data, dict):
+            # Convert single dictionary to a list of one dictionary
+            data = [data]
+
         mandatory_fields = ['food', 'amount']
-        for field in mandatory_fields:
-            if field not in data:
-                return jsonify({"msg": f"Missing {field}"}), 400
-            if field == 'amount' and data['amount'] <= 0:
-                return jsonify({"msg": "Amount must be greater than 0"}), 400
-        
+        for entry in data:
+            for field in mandatory_fields:
+                if field not in entry:
+                    return jsonify({"msg": f"Missing {field}"}), 400
+                if field == 'amount' and entry['amount'] <= 0:
+                    return jsonify({"msg": "Amount must be greater than 0"}), 400
+
         with pool.get_connection() as db:
-            log_id = create_nutrition_log(db, patient_id, data)
-            if "created_by_user" in data and data["created_by_user"]:
-                new_food_id = insert_user_created_food(db, data)
-                return jsonify({"log_id": log_id, "new_food_id": new_food_id}), 201
-            return jsonify({"log_id": log_id}), 201
+            log_ids = []
+            for entry in data:
+                if "created_by_user" in entry and entry["created_by_user"]:
+                    entry_copy = entry.copy()
+                    new_food_id = insert_user_created_food(db, entry_copy)
+                    logger.info("User created food with id %s", new_food_id)
+                log_id = create_nutrition_log(db, patient_id, entry)
+                log_ids.append(log_id)
+
+            return jsonify({"log_ids": log_ids}), 201
 
     if request.method == "PUT":
         data = request.get_json()
@@ -828,7 +866,8 @@ def nutrition_info_week():
 def nutrition_info_day():
     patient_id = get_jwt_identity()
     date = request.args.get('date')
-    if not date: return jsonify({"msg": "Missing date"}), 400
+    if not date:
+        return jsonify({"msg": "Missing date"}), 400
     with pool.get_connection() as db:
         return get_food_info_day(db, patient_id, date)
 
@@ -863,6 +902,7 @@ def get_patients_admin():
 
 
 @app.route('/analyze-image', methods=['POST'])
+@jwt_required()
 def analyze_image():
     API_URL = 'https://vision.foodvisor.io/api/1.0/en/analysis/'
     API_KEY = 'mcb98hBR.0Iv2DG99S1hUqUfspGdcOLJW64AxTjYM'
@@ -896,6 +936,128 @@ def analyze_image():
     return jsonify({'foodItems': food_items_list})
 
 
+@app.route('/openai_input', methods=['POST'])
+@jwt_required()
+def openai_input():
+    data = request.get_json()
+
+    if 'prompt' not in data:
+        return jsonify({'error': 'No prompt provided'}), 400
+
+    prompt = data['prompt']
+
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system",
+                 "content": "You are a nutrient info bot. You will receive a prompt detailing a meal they ate and you will provide the nutritional information for that meal. Some prompts will only contain one food item, but some will contain multiple food items. Use your best judgement to segment the food items (i.e., salad with ranch dressing and croutons should be classified as 'Caeser Salad'.  Output a json file in the form [{food: 'food_name', 'calories': 'calories_per_serving', 'fat': 'fat_per_serving', 'protein': 'protein_per_serving', 'carbs': 'carbs_per_serving', 'total_sugar': 'total_sugar_per_serving', 'unit': 'name_of_portion_type_for_1_serving_of_food'}]. Macronutrients should just be integer values. Assume SI units are grams. Append one dictionary for each food item in the list. "},
+                {"role": "user", "content": prompt}
+            ]
+        )
+        # Extract content as string
+        result_content = response.choices[0].message.content
+        result_content = re.sub(r'^```json|```$', '', result_content).strip()
+
+        food_data = json.loads(result_content)
+        print(food_data)
+
+        return jsonify(food_data)
+
+    except Exception as e:
+        logger.error(
+            "ERROR at /openai_input fetching chatgpt response: %s", e)
+        raise DatabaseError(
+            "ERROR at /openai_input fetching chatgpt response") from e
+
+
+def encode_image(image_path):
+    with open(image_path, "rb") as image_file:
+        return base64.b64encode(image_file.read()).decode('utf-8')
+
+
+@app.route('/openai_image_analysis', methods=['POST'])
+@jwt_required()
+def openai_image_analysis():
+    if 'image' not in request.files:
+        return jsonify({'error': 'No image file provided'}), 400
+
+    image_file = request.files['image']
+
+    if image_file.filename == '':
+        return jsonify({'error': 'No selected file'}), 400
+
+    if image_file:
+        filename = secure_filename(image_file.filename)
+
+        try:
+            # Create a temporary file
+            with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(filename)[1]) as temp_file:
+                filepath = temp_file.name
+                image_file.save(filepath)
+
+            # Encode the image to base64
+            base64_image = encode_image(filepath)
+
+            headers = {
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {getenv('OPENAI_API_KEY')}"
+            }
+
+            payload = {
+                "model": "gpt-4o-mini",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "You are a nutrient info bot. You will receive an image of a meal they ate, and you will analyze the image to provide nutritional information for that meal. Output a JSON file in the form [{food: 'food_name', 'calories': 'calories_per_serving', 'fat': 'fat_per_serving', 'protein': 'protein_per_serving', 'carbs': 'carbs_per_serving', 'total_sugar': 'total_sugar_per_serving', 'unit': 'name_of_portion_type_for_1_serving_of_food'}]. Macronutrients should just be integer values. Assume SI units are grams. Append one dictionary for each food item in the list."
+                            },
+                            {
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": f"data:image/jpeg;base64,{base64_image}"
+                                }
+                            }
+                        ]
+                    }
+                ],
+            }
+
+            # Make the request to OpenAI
+            response = requests.post(
+                "https://api.openai.com/v1/chat/completions", headers=headers, json=payload)
+            response_data = response.json()
+
+            # Process the response
+            print(response_data)
+            result_content = response_data.get('choices', [{}])[0].get(
+                'message', {}).get('content', '')
+            result_content = re.sub(
+                r'^```json|```$', '', result_content).strip()
+
+            food_data = json.loads(result_content)
+            print(food_data)
+
+            return jsonify(food_data)
+
+        except Exception as e:
+            logger.error(
+                "ERROR at /openai_image_analysis fetching chatgpt response: %s", e)
+            raise DatabaseError(
+                "ERROR at /openai_image_analysis fetching chatgpt response") from e
+
+        finally:
+            # Clean up the temporary file
+            if os.path.exists(filepath):
+                os.remove(filepath)
+
+    else:
+        return jsonify({'error': 'Invalid file type'}), 400
+
+
 if __name__ == '__main__':
-    context = ("C:\Certbot\live\portal.oakridgesheartclinic.com\\fullchain.pem", "C:\Certbot\live\portal.oakridgesheartclinic.com\privkey.pem")
+    context = ("C:\Certbot\live\portal.oakridgesheartclinic.com\\fullchain.pem",
+               "C:\Certbot\live\portal.oakridgesheartclinic.com\privkey.pem")
     app.run(host='0.0.0.0', port="5001")
