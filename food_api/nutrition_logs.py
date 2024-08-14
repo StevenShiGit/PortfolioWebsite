@@ -1,8 +1,10 @@
 from mysql.connector import Error
 from datetime import timedelta, date
 from datetime import datetime
+from logger_config import logger
 from errors import InputError, DatabaseError
 import json
+
 """
 Frontend adds this to data:
 - food,
@@ -22,6 +24,7 @@ Backend adds this to data:
 
 def create_nutrition_log(db, patient_id, data):
     # preprocess empty nutrition metrics
+    print(data)
     nutrition_metrics = ['calories', 'fat', 'protein', 'carbs', 'total_sugar']
     for metric in nutrition_metrics:
         if metric not in data:
@@ -51,7 +54,7 @@ def create_nutrition_log(db, patient_id, data):
                 (patient_id, date, food, calories, fat, protein, carbs, total_sugar, amount, unit) 
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
     values = (data['patient_id'], data['date'], data['food'], data['calories'], data['fat'],
-            data['protein'], data['carbs'], data['total_sugar'], data['amount'], data['unit'])
+              data['protein'], data['carbs'], data['total_sugar'], data['amount'], data['unit'])
     nutrition_id = None
     with db.cursor() as nutrition_cursor:
         try:
@@ -138,7 +141,8 @@ def update_nutrition_log_by_id(db, patient_id, data):
     id = data.pop('id', None)
     if id is None or patient_id is None:
         logger.error("Either patient id or log id wasn't provided for update")
-        raise InputError("Either patient id or log id wasn't provided for update")
+        raise InputError(
+            "Either patient id or log id wasn't provided for update")
 
     for column, value in data.items():
         update_parts.append(f"{column} = %s")
@@ -151,7 +155,7 @@ def update_nutrition_log_by_id(db, patient_id, data):
     update_query = "UPDATE nutrition_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
-    
+
     with db.cursor() as update_cursor:
         try:
             update_cursor.execute("START TRANSACTION")
@@ -207,14 +211,14 @@ def insert_user_created_food(db, data):
         data['unit'] = json.dumps({'1 Serving': 1})
     else:
         data['unit'] = json.dumps({f"{data['unit']}": 1})
-    
+
     query = """ INSERT INTO food_nutrient_info 
             (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user) 
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
     values = (data['food_code'], data['food'], data['calories'], data['fat'],
-            data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
-    
+              data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
+
     nutrition_id = None
     with db.cursor() as food_nutrient_info:
         try:
@@ -287,7 +291,8 @@ def get_weekly_macronutrient_totals(db, patient_id, start_date, end_date):
 
         except Error as e:
             logger.error(f"Failed to get weekly macronutrient totals: {e}")
-            raise DatabaseError("Failed to get weekly macronutrient totals") from e
+            raise DatabaseError(
+                "Failed to get weekly macronutrient totals") from e
 
     # Fill the totals dictionary with the date_range data
     totals['dates'] = sorted(date_range.keys())
