@@ -293,8 +293,7 @@ def modify_profile():
                     [f"{key} = %s" for key in update_data.keys()])
                 update_values = list(update_data.values())
 
-                update_query = f"UPDATE patients SET {
-                    set_clause} WHERE id = %s"
+                update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                 try:
                     cursor.execute(
                         update_query, update_values + [current_user_id])
@@ -485,8 +484,7 @@ def exc_log():
         if created_on_app:
             current_date = date.today().isoformat()
             with pool.get_connection() as db:
-                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                                           current_date}' AND logs_enddate >= '{current_date}'")
+                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
                 if len(logs) > 0:
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
@@ -686,8 +684,7 @@ def get_weekly_exc_info():
     log_id = 0
     current_date = date.today().isoformat()
     with pool.get_connection() as db:
-        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                                   current_date}' AND logs_enddate >= '{current_date}'")
+        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
