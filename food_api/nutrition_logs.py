@@ -195,7 +195,21 @@ def find_max_food_code(db):
 
 
 def insert_user_created_food(db, data):
-    # preprocess empty nutrition metrics
+    data['food'] = data['food'].strip()
+    check_query = "SELECT food_code FROM food_nutrient_info WHERE LOWER(food_description) = LOWER(%s)"
+    with db.cursor() as cursor:
+        try:
+            cursor.execute(check_query, (data['food'],))
+            results = cursor.fetchall()
+            if results:
+                logger.info(f"Food '{data['food']}' already exists in the database with food_codes {
+                            [result for result in results]}")
+                return False
+        except Error as e:
+            logger.error(f"Failed to check if food exists in database: {e}")
+            raise DatabaseError(
+                "Failed to check if food exists in database") from e
+
     nutrition_metrics = ['calories', 'fat', 'protein', 'carbs', 'total_sugar']
     for metric in nutrition_metrics:
         if metric not in data:

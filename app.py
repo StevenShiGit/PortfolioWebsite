@@ -821,8 +821,10 @@ def nutrition_logs():
             for entry in data:
                 if "created_by_user" in entry and entry["created_by_user"]:
                     entry_copy = entry.copy()
-                    new_food_id = insert_user_created_food(db, entry_copy)
-                    logger.info("User created food with id %s", new_food_id)
+                    food_created = insert_user_created_food(db, entry_copy)
+                    if food_created:
+                        logger.info("User created food uploaded successfully")
+
                 log_id = create_nutrition_log(db, patient_id, entry)
                 log_ids.append(log_id)
 
