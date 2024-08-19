@@ -1011,7 +1011,7 @@ def openai_image_analysis():
                         "content": [
                             {
                                 "type": "text",
-                                "text": "You are a nutrient info bot. You will receive an image of a meal they ate, and you will analyze the image to provide nutritional information for that meal. Output a JSON file in the form [{food: 'food_name', 'calories': 'calories_per_serving', 'fat': 'fat_per_serving', 'protein': 'protein_per_serving', 'carbs': 'carbs_per_serving', 'total_sugar': 'total_sugar_per_serving', 'unit': 'name_of_portion_type_for_1_serving_of_food'}]. Macronutrients should just be integer values. Assume SI units are grams. Append one dictionary for each food item in the list."
+                                "text": "You are a nutrient info bot. You will receive an image of a meal they ate, and you will analyze the image to provide nutritional information for that meal. Output a JSON file in the form [{food: 'food_name', 'calories': 'calories_per_serving', 'fat': 'fat_per_serving', 'protein': 'protein_per_serving', 'carbs': 'carbs_per_serving', 'total_sugar': 'total_sugar_per_serving', 'unit': 'name_of_portion_type_for_1_serving_of_food'}]. Macronutrients should just be integer values. Assume SI units are grams. Append one dictionary for each food item in the list. Only output the json file. The file should start with ```json and end with ```."
                             },
                             {
                                 "type": "image_url",
