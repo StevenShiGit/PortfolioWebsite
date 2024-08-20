@@ -4,7 +4,7 @@ from datetime import datetime
 from logger_config import logger
 from errors import InputError, DatabaseError
 import json
-
+from food_api.semantic_search import get_openai_embedding
 """
 Frontend adds this to data:
 - food,
@@ -226,12 +226,14 @@ def insert_user_created_food(db, data):
     else:
         data['unit'] = json.dumps({f"{data['unit']}": 1})
 
+    embedding_vector = get_openai_embedding(data['food'])
+
     query = """ INSERT INTO food_nutrient_info 
-            (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user) 
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) """
+            (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user, embedding_vector) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
     values = (data['food_code'], data['food'], data['calories'], data['fat'],
-              data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'])
+              data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'], embedding_vector)
 
     nutrition_id = None
     with db.cursor() as food_nutrient_info:

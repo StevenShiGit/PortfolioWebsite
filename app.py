@@ -15,7 +15,8 @@ from werkzeug.utils import secure_filename
 import os
 import tempfile
 import base64
-
+import numpy as np
+from food_api.semantic_search import get_openai_embedding
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
     create_log_for_app, get_daysperweek,
@@ -293,7 +294,8 @@ def modify_profile():
                     [f"{key} = %s" for key in update_data.keys()])
                 update_values = list(update_data.values())
 
-                update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
+                update_query = f"UPDATE patients SET {
+                    set_clause} WHERE id = %s"
                 try:
                     cursor.execute(
                         update_query, update_values + [current_user_id])
@@ -484,7 +486,8 @@ def exc_log():
         if created_on_app:
             current_date = date.today().isoformat()
             with pool.get_connection() as db:
-                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
+                                           current_date}' AND logs_enddate >= '{current_date}'")
                 if len(logs) > 0:
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
@@ -684,7 +687,8 @@ def get_weekly_exc_info():
     log_id = 0
     current_date = date.today().isoformat()
     with pool.get_connection() as db:
-        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
+                                   current_date}' AND logs_enddate >= '{current_date}'")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
@@ -694,29 +698,56 @@ def get_weekly_exc_info():
         return (results)
 
 
+def cosine_similarity(v1, v2):
+    return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
+
+
 @app.route('/food_list', methods=['GET'])
 @jwt_required()
 def get_food_list():
     search_query = request.args.get('search', '')
     hide_user_created = request.args.get('hide_user_created', '')
     show_all = request.args.get('show_all', '')
+
+    # Get the embedding for the search query
+    query_embedding = get_openai_embedding(search_query)
+    # Convert from binary to array
+    query_embedding = np.frombuffer(query_embedding, dtype=np.float32)
+
+    # Determine the query based on whether to hide user-created foods
     if hide_user_created == 'true':
-        query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s AND created_by_user = False LIMIT "
+        query = "SELECT food_code, food_description, embedding_vector FROM food_nutrient_info WHERE created_by_user = False"
     else:
-        query = "SELECT * FROM food_nutrient_info WHERE food_description LIKE %s LIMIT "
+        query = "SELECT food_code, food_description, embedding_vector FROM food_nutrient_info"
 
-    if show_all:
-        query += "100"
-    else:
-        query += "10"
-
-    like_pattern = f"%{search_query}%"
+    # Execute the query and retrieve embeddings
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
             try:
-                cursor.execute(query, (like_pattern,))
+                cursor.execute(query)
                 foods = cursor.fetchall()
-                return jsonify(foods)
+
+                # Compute cosine similarity for each food item
+                food_similarities = []
+                for food in foods:
+                    embedding_binary = food['embedding_vector']
+                    if embedding_binary:
+                        food_embedding = np.frombuffer(
+                            embedding_binary, dtype=np.float32)
+                        similarity = cosine_similarity(
+                            query_embedding, food_embedding)
+                        food_similarities.append((food, similarity))
+
+                # Sort foods by similarity in descending order
+                food_similarities.sort(key=lambda x: x[1], reverse=True)
+
+                # Determine how many results to return
+                result_limit = 30 if show_all == 'true' else 10
+
+                # Return the top N results as JSON
+                top_foods = [food for food,
+                             _ in food_similarities[:result_limit]]
+                return jsonify(top_foods)
             except Exception as e:
                 logger.error("ERROR at /food_list fetching food data: %s", e)
                 raise DatabaseError(
@@ -1033,8 +1064,12 @@ def openai_image_analysis():
             print(response_data)
             result_content = response_data.get('choices', [{}])[0].get(
                 'message', {}).get('content', '')
-            result_content = re.sub(
-                r'^```json|```$', '', result_content).strip()
+            result_content = re.search(
+                r'```json(.*?)```', result_content, re.DOTALL)
+            if result_content:
+                result_content = result_content.group(1).strip()
+            else:
+                result_content = ""
 
             food_data = json.loads(result_content)
             print(food_data)
@@ -1056,5 +1091,23 @@ def openai_image_analysis():
         return jsonify({'error': 'Invalid file type'}), 400
 
 
+@app.route('/get_quickadd_foods', methods=['GET'])
+@jwt_required()
+def get_recent_nutrition_logs():
+    patient_id = get_jwt_identity()
+    with pool.get_connection() as db:
+        with db.cursor(dictionary=True) as cursor:
+            try:
+                cursor.execute(
+                    "SELECT * FROM nutrition_logs WHERE patient_id = %s AND date < CURRENT_DATE ORDER BY date DESC LIMIT 10", (patient_id,))
+                logs = cursor.fetchall()
+                return jsonify(logs)
+            except Exception as e:
+                logger.error(
+                    "ERROR at /get_recent_nutrition_logs fetching nutrition logs: %s", e)
+                raise DatabaseError(
+                    "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
+
+
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port="5001")
+    app.run(debug=True, port="5001")
