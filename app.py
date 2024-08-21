@@ -173,8 +173,9 @@ def register():
                 return jsonify({"msg": "Email already exists!"}), 400
 
             try:
-                query = """ INSERT INTO patients 
-                        (email_address, password, first_name, last_name, healthcard_number, birth_date, gender, phone_number, address, postal_code, biography, change_password_date) 
+                query = """ INSERT INTO patients
+                        (email_address, password, first_name, last_name, healthcard_number, birth_date,
+                         gender, phone_number, address, postal_code, biography, change_password_date)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
 
                 values = (email_address, hashed_password, first_name, last_name, healthcard_number,
@@ -294,8 +295,7 @@ def modify_profile():
                     [f"{key} = %s" for key in update_data.keys()])
                 update_values = list(update_data.values())
 
-                update_query = f"UPDATE patients SET {
-                    set_clause} WHERE id = %s"
+                update_query = f"UPDATE patients SET {set_clause} WHERE id = %s"
                 try:
                     cursor.execute(
                         update_query, update_values + [current_user_id])
@@ -486,8 +486,7 @@ def exc_log():
         if created_on_app:
             current_date = date.today().isoformat()
             with pool.get_connection() as db:
-                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                                           current_date}' AND logs_enddate >= '{current_date}'")
+                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
                 if len(logs) > 0:
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
@@ -687,8 +686,7 @@ def get_weekly_exc_info():
     log_id = 0
     current_date = date.today().isoformat()
     with pool.get_connection() as db:
-        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{
-                                   current_date}' AND logs_enddate >= '{current_date}'")
+        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
@@ -716,9 +714,9 @@ def get_food_list():
 
     # Determine the query based on whether to hide user-created foods
     if hide_user_created == 'true':
-        query = "SELECT food_code, food_description, embedding_vector FROM food_nutrient_info WHERE created_by_user = False"
+        query = "SELECT * FROM food_nutrient_info WHERE created_by_user = False"
     else:
-        query = "SELECT food_code, food_description, embedding_vector FROM food_nutrient_info"
+        query = "SELECT * FROM food_nutrient_info"
 
     # Execute the query and retrieve embeddings
     with pool.get_connection() as db:
@@ -747,7 +745,13 @@ def get_food_list():
                 # Return the top N results as JSON
                 top_foods = [food for food,
                              _ in food_similarities[:result_limit]]
+
+                # Remove the embedding vector from the response
+                top_foods = [{k: v for k, v in food.items() if k != "embedding_vector"}
+                             for food in top_foods]
+
                 return jsonify(top_foods)
+
             except Exception as e:
                 logger.error("ERROR at /food_list fetching food data: %s", e)
                 raise DatabaseError(
@@ -758,7 +762,7 @@ def get_food_list():
 @jwt_required()
 def get_food_nutrient_info():
     food_code = request.args.get('food_code')
-    query = "SELECT * FROM food_nutrient_info WHERE food_code = %s"
+    query = "SELECT food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user FROM food_nutrient_info WHERE food_code = %s"
     nutrient_info = {}
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
@@ -987,10 +991,17 @@ def openai_input():
         )
         # Extract content as string
         result_content = response.choices[0].message.content
-        result_content = re.sub(r'^```json|```$', '', result_content).strip()
-
+        result_content = re.search(r'```json(.*?)```', result_content, re.DOTALL)
+        if result_content:
+            result_content = result_content.group(1).strip()
+        else:
+            result_content = ""
         food_data = json.loads(result_content)
+
         print(food_data)
+
+        if not isinstance(food_data, list) or not food_data:
+            return jsonify({'error': 'No foods detected in the prompt'}), 400
 
         return jsonify(food_data)
 
@@ -1019,6 +1030,13 @@ def openai_image_analysis():
 
     if image_file:
         filename = secure_filename(image_file.filename)
+
+        # Print out the size of the file
+        file_size = len(image_file.read())
+        print(f"Received file size: {file_size} bytes")
+
+        # Reset the file stream position to the beginning
+        image_file.seek(0)
 
         try:
             # Create a temporary file
@@ -1074,6 +1092,9 @@ def openai_image_analysis():
             food_data = json.loads(result_content)
             print(food_data)
 
+            if not isinstance(food_data, list) or not food_data:
+                return jsonify({'error': 'No foods detected in the prompt'}), 400
+
             return jsonify(food_data)
 
         except Exception as e:
@@ -1108,6 +1129,9 @@ def get_recent_nutrition_logs():
                 raise DatabaseError(
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
 
+
+for i in range(5):
+    print("hi: ")
 
 if __name__ == '__main__':
     app.run(debug=True, port="5001")

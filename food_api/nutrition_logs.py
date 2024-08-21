@@ -202,8 +202,7 @@ def insert_user_created_food(db, data):
             cursor.execute(check_query, (data['food'],))
             results = cursor.fetchall()
             if results:
-                logger.info(f"Food '{data['food']}' already exists in the database with food_codes {
-                            [result for result in results]}")
+                logger.info(f"Food '{data['food']}' already exists in the database with food_codes {[result for result in results]}")
                 return False
         except Error as e:
             logger.error(f"Failed to check if food exists in database: {e}")
