@@ -6,6 +6,9 @@ import nltk
 from nltk.corpus import stopwords
 from tqdm import tqdm
 import numpy as np
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Set up OpenAI API key
 client = OpenAI(
@@ -32,5 +35,4 @@ def get_openai_embedding(text):
     )
     # Extract the embedding vector from the response
     embedding = response.data[0].embedding
-    print(embedding)
     return np.array(embedding, dtype=np.float32).tobytes()

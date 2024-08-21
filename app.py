@@ -699,7 +699,6 @@ def get_weekly_exc_info():
 def cosine_similarity(v1, v2):
     return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
 
-
 @app.route('/food_list', methods=['GET'])
 @jwt_required()
 def get_food_list():
@@ -707,16 +706,19 @@ def get_food_list():
     hide_user_created = request.args.get('hide_user_created', '')
     show_all = request.args.get('show_all', '')
 
+    # Check if the search query is 2 characters or less
+    if len(search_query) <= 2:
+        return jsonify([])  # Return an empty list
+
     # Get the embedding for the search query
     query_embedding = get_openai_embedding(search_query)
     # Convert from binary to array
     query_embedding = np.frombuffer(query_embedding, dtype=np.float32)
-
     # Determine the query based on whether to hide user-created foods
     if hide_user_created == 'true':
-        query = "SELECT * FROM food_nutrient_info WHERE created_by_user = False"
+        query = "SELECT food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user FROM food_nutrient_info WHERE created_by_user = False"
     else:
-        query = "SELECT * FROM food_nutrient_info"
+        query = "SELECT food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user FROM food_nutrient_info"
 
     # Execute the query and retrieve embeddings
     with pool.get_connection() as db:
@@ -727,14 +729,17 @@ def get_food_list():
 
                 # Compute cosine similarity for each food item
                 food_similarities = []
+                similarity_threshold = 0.5  # Set your desired threshold here
                 for food in foods:
+                    
                     embedding_binary = food['embedding_vector']
                     if embedding_binary:
                         food_embedding = np.frombuffer(
                             embedding_binary, dtype=np.float32)
                         similarity = cosine_similarity(
                             query_embedding, food_embedding)
-                        food_similarities.append((food, similarity))
+                        if similarity >= similarity_threshold:
+                            food_similarities.append((food, similarity))
 
                 # Sort foods by similarity in descending order
                 food_similarities.sort(key=lambda x: x[1], reverse=True)
@@ -745,18 +750,17 @@ def get_food_list():
                 # Return the top N results as JSON
                 top_foods = [food for food,
                              _ in food_similarities[:result_limit]]
-
+                
                 # Remove the embedding vector from the response
                 top_foods = [{k: v for k, v in food.items() if k != "embedding_vector"}
                              for food in top_foods]
-
+                
                 return jsonify(top_foods)
-
+            
             except Exception as e:
                 logger.error("ERROR at /food_list fetching food data: %s", e)
                 raise DatabaseError(
                     "ERROR at /food_list fetching food data") from e
-
 
 @app.route('/food_nutrient_info', methods=['GET'])
 @jwt_required()
@@ -1129,6 +1133,5 @@ def get_recent_nutrition_logs():
                 raise DatabaseError(
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
 
-
 if __name__ == '__main__':
-    app.run(debug=True, port="5001")
+    app.run(host='0.0.0.0', port="5001")
