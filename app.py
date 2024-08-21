@@ -1130,8 +1130,5 @@ def get_recent_nutrition_logs():
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
 
 
-for i in range(5):
-    print("hi: ")
-
 if __name__ == '__main__':
     app.run(debug=True, port="5001")
