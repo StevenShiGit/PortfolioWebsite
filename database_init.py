@@ -140,10 +140,11 @@ CREATE TABLE IF NOT EXISTS `nutrition_logs` (
   `unit` VARCHAR(256) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS `medications` (
-    `id` INT PRIMARY KEY AUTO_INCREMENT,
-    `dosages` JSON
-)
+CREATE TABLE `medications` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `label` VARCHAR(100),
+  `dosages` JSON
+);
 """
 
 foreign_key_setup_queries = """
