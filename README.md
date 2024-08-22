@@ -2,6 +2,7 @@
 Backend app for main site containing APIs for patient and admin portals
 
 ## Setup for local development
+0. Install Python 3.10 on your machine
 1. Create a virtual environment (`pip install virtualenv` and `virtualenv venv`)
 2. Activate the virtual env (`source venv/bin/activate` on unix, `venv\Scripts\Activate` on windows)
 3. Install libraries into venv (`pip install -r requirements.txt`)
