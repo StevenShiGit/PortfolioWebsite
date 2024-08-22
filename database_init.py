@@ -139,6 +139,11 @@ CREATE TABLE IF NOT EXISTS `nutrition_logs` (
   `amount` FLOAT NOT NULL,
   `unit` VARCHAR(256) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS `medications` (
+    `id` INT PRIMARY KEY AUTO_INCREMENT,
+    `dosages` JSON
+)
 """
 
 foreign_key_setup_queries = """
@@ -231,7 +236,8 @@ def create_test_data(connection):
             test_patient_params = tuple(test_patient_data.values())
             patient_values_string = ','.join(
                 ["%s" for i in range(len(test_patient_params))])
-            test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({patient_values_string});"
+            test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({
+                patient_values_string});"
             setup_cursor.execute(test_patient_query, test_patient_params)
             setup_cursor.fetchall()
             setup_cursor.execute("SELECT id FROM patients;")
