@@ -1031,13 +1031,19 @@ def openai_image_analysis():
 
             # Process the response
             print(response_data)
+            
             result_content = response_data.get('choices', [{}])[0].get(
                 'message', {}).get('content', '')
-            result_content = re.sub(
-                r'^```json|```$', '', result_content).strip()
+            result_content = re.search(
+                r'```json(.*?)```', result_content, re.DOTALL)
+            if result_content:
+                result_content = result_content.group(1).strip()
+            else:
+                result_content = ""
 
             food_data = json.loads(result_content)
             print(food_data)
+
 
             return jsonify(food_data)
 
