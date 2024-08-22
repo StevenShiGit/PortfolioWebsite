@@ -36,6 +36,8 @@ from errors import DatabaseError, InputError
 from dotenv import load_dotenv
 from os import getenv
 import json
+import time
+
 load_dotenv()
 
 app = Flask(__name__)
@@ -711,27 +713,30 @@ def get_food_list():
         return jsonify([])  # Return an empty list
 
     # Get the embedding for the search query
+    s = time.time()
     query_embedding = get_openai_embedding(search_query)
+    e = time.time()
+    print(f"time to fetch embedding vector: {e - s}")
     # Convert from binary to array
     query_embedding = np.frombuffer(query_embedding, dtype=np.float32)
     # Determine the query based on whether to hide user-created foods
     if hide_user_created == 'true':
-        query = "SELECT food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user FROM food_nutrient_info WHERE created_by_user = False"
+        query = "SELECT * FROM food_nutrient_info WHERE created_by_user = False"
     else:
-        query = "SELECT food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user FROM food_nutrient_info"
+        query = "SELECT * FROM food_nutrient_info"
 
     # Execute the query and retrieve embeddings
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
             try:
+                s = time.time()
                 cursor.execute(query)
                 foods = cursor.fetchall()
 
                 # Compute cosine similarity for each food item
                 food_similarities = []
-                similarity_threshold = 0.5  # Set your desired threshold here
+                similarity_threshold = 0.2  # Set your desired threshold here
                 for food in foods:
-                    
                     embedding_binary = food['embedding_vector']
                     if embedding_binary:
                         food_embedding = np.frombuffer(
@@ -754,7 +759,10 @@ def get_food_list():
                 # Remove the embedding vector from the response
                 top_foods = [{k: v for k, v in food.items() if k != "embedding_vector"}
                              for food in top_foods]
-                
+                e = time.time()
+
+                print(f"found {len(top_foods)} similar results")
+                print(f"time to fetch embedding vector: {e - s}")
                 return jsonify(top_foods)
             
             except Exception as e:
