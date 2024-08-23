@@ -2,11 +2,11 @@ import pandas as pd
 import json
 
 # Load the CSV files
-food_stats = pd.read_csv('./data/NUTRIENT AMOUNT.csv')
-food_name = pd.read_csv('./data/FOOD NAME.csv', encoding='ISO-8859-1')
-measure_name = pd.read_csv("./data/MEASURE NAME.csv", encoding='ISO-8859-1')
+food_stats = pd.read_csv('./data/raw/NUTRIENT AMOUNT.csv')
+food_name = pd.read_csv('./data/raw/FOOD NAME.csv', encoding='ISO-8859-1')
+measure_name = pd.read_csv("./data/raw/MEASURE NAME.csv", encoding='ISO-8859-1')
 conversion_factors = pd.read_csv(
-    "./data/CONVERSION FACTOR.csv", encoding='ISO-8859-1')
+    "./data/raw/CONVERSION FACTOR.csv", encoding='ISO-8859-1')
 
 # Filter the food_stats for the relevant nutrient IDs
 nutrient_ids = [208, 204, 203, 205, 269]
