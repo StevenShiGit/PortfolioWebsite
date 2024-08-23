@@ -1,22 +1,14 @@
-from flask_jwt_extended import jwt_required
+# Flask imports
 from flask import Flask, request, jsonify
-from flask import Flask, request, jsonify
-from mysql.connector import pooling
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
+
+# MySQL imports
 import mysql.connector
-from datetime import timedelta, date, datetime
-import requests
-from logger_config import logger
-from openai import OpenAI
-import re
-from werkzeug.utils import secure_filename
-import os
-import tempfile
-import base64
-import numpy as np
-from food_api.semantic_search import get_openai_embedding, faiss_init, search_food
+from mysql.connector import pooling
+
+# Log imports
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
     create_log_for_app, get_daysperweek,
@@ -24,20 +16,36 @@ from logs import (
     create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
     create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
 )
-
 from exercise import get_exc_info_day, get_exc_info_week
+from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_weekly_totals, insert_user_created_food, get_weekly_macronutrient_totals
 from nutrition import get_food_info_day, get_food_info_week, submit_food_info
 
-# not sure if last one is ever used
-from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_weekly_totals, insert_user_created_food, get_weekly_macronutrient_totals
+# Semantic Search imports
+from food_api.semantic_search import get_openai_embedding, faiss_init, search_food
+import faiss
 
+# OpenAI Nutrient Generation imports
+from openai import OpenAI
+from werkzeug.utils import secure_filename
+import tempfile
+
+# Debugging and Logging imports
+from logger_config import logger
 from errors import DatabaseError, InputError
 
-from dotenv import load_dotenv
+# Environment imports
+import os
 from os import getenv
+from dotenv import load_dotenv
+
+# Other Utilities
+from datetime import timedelta, date, datetime
+import numpy as np
+import requests
+import base64
+import re
 import json
-import time
-import faiss
+
 
 load_dotenv()
 
@@ -81,13 +89,9 @@ def handle_database_error(error):
 def handle_input_error(error):
     return jsonify({"msg": str(error)}), 400
 
-
-@app.route('/')
-def homepage():
-    return 'Welcome to the Flask App!'
-
-
 # Custom response for expired tokens
+
+
 @jwt.expired_token_loader
 def expired_token_callback(header, expired_token):
     logger.info('User token is expired! Header: %s', header)
@@ -118,6 +122,11 @@ def unauthorized_callback(error):
         'sub_status': 42,
         'message': 'Missing authorization header'
     }), 401
+
+
+@app.route('/')
+def homepage():
+    return 'Welcome to the Flask App!'
 
 
 @app.route('/delete-patient', methods=['DELETE'])
@@ -715,11 +724,8 @@ def get_food_list():
     show_all = request.args.get('show_all', '')
 
     # Get the embedding for the search query
-    s = time.time()
     query_embedding = get_openai_embedding(search_query)
     query_embedding = np.array([np.frombuffer(query_embedding, dtype=np.float32)])  # Reshape for FAISS
-    e = time.time()
-    print(f"time taken to get the embedding: {e-s}")
 
     # Perform FAISS search
     top_k = 30 if show_all == 'true' else 10
@@ -927,41 +933,6 @@ def get_patients_admin():
                     "ERROR at /get_patients_admin fetching patient data: %s", e)
                 raise DatabaseError(
                     "ERROR at /get_patients_admin fetching patient data") from e
-
-
-@app.route('/analyze-image', methods=['POST'])
-@jwt_required()
-def analyze_image():
-    API_URL = 'https://vision.foodvisor.io/api/1.0/en/analysis/'
-    API_KEY = 'mcb98hBR.0Iv2DG99S1hUqUfspGdcOLJW64AxTjYM'
-
-    if 'image' not in request.files:
-        return jsonify({'error': 'No image file provided'}), 400
-
-    image = request.files['image']
-
-    # Create form data with the resized image file
-    form_data = {'image': (image.filename, image, 'image/jpeg')}
-    headers = {'Authorization': f'Api-Key {API_KEY}'}
-
-    response = requests.post(API_URL, files=form_data, headers=headers)
-
-    if response.status_code != 200:
-        return jsonify({'error': 'Error fetching food data'}), 500
-
-    print(response.json())
-
-    food_items = response.json()['items']
-    food_items_list = [
-        {
-            'displayName': food_option['food_info']['display_name'],
-            'nutrition': food_option['food_info']['nutrition']
-        }
-        for item in food_items
-        for food_option in item['food']
-    ]
-
-    return jsonify({'foodItems': food_items_list})
 
 
 @app.route('/openai_input', methods=['POST'])
