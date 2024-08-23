@@ -3,6 +3,7 @@ from mysql.connector import Error
 from errors import DatabaseError, InputError
 from logger_config import logger
 
+
 def get_admin_id_from_username(db, username):
     row = {}
     with db.cursor(dictionary=True) as admin_cursor:
@@ -288,7 +289,7 @@ def update_exc_log_by_id(db, patient_id, data):
     update_query = "UPDATE exc_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
-    
+
     with db.cursor() as update_cursor:
         try:
             update_cursor.execute("START TRANSACTION")
@@ -434,7 +435,7 @@ def update_reflection_log_by_id(db, patient_id, data):
 
     if not update_parts:
         raise InputError("No data provided for update")
-    
+
     update_query = "UPDATE exc_training_reflection_logs SET " + \
         ", ".join(update_parts) + " WHERE id = %s AND patient_id = %s;"
     update_params.extend([id, patient_id])
@@ -475,10 +476,11 @@ def update_log_statuses(db, patient_id):
             raise DatabaseError(f"Something went wrong while updating log_STATUS for patient {patient_id}'s logs") from e
     return
 
+
 def update_other_exercise(db, patient_id, data):
     logs_ID = data.get('logs_ID')
     exercise = data.get('exercise')
-    
+
     with db.cursor() as cursor:
         try:
             cursor.execute("START TRANSACTION;")
@@ -497,7 +499,7 @@ def update_log_status_completed(db, patient_id, log_id):
             cursor.execute("START TRANSACTION")
             cursor.execute("UPDATE logs SET logs_STATUS = 'Completed' WHERE patient_id = %s AND logs_ID = %s", (patient_id, log_id))
             db.commit()
-        except mysql.connector.Error as e:
+        except Error as e:
             db.rollback()
             logger.error('Something went wrong while completing log: %s', e)
             raise DatabaseError('Something went wrong while completing log') from e

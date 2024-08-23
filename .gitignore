@@ -6,4 +6,6 @@ test.py
 database.py
 .vscode/
 chatgpttest.py
-food_api/anntest
+food_api/food_embeddings.index
+food_api/utils/data/embeddings.json
+necessary_imports/

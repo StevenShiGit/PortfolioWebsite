@@ -1,22 +1,14 @@
-from flask_jwt_extended import jwt_required
+# Flask imports
 from flask import Flask, request, jsonify
-from flask import Flask, request, jsonify
-from mysql.connector import pooling
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity, get_jwt
 from flask_cors import CORS
+
+# MySQL imports
 import mysql.connector
-from datetime import timedelta, date, datetime
-import requests
-from logger_config import logger
-from openai import OpenAI
-import re
-from werkzeug.utils import secure_filename
-import os
-import tempfile
-import base64
-import numpy as np
-from food_api.semantic_search import get_openai_embedding
+from mysql.connector import pooling
+
+# Log imports
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
     create_log_for_app, get_daysperweek,
@@ -24,34 +16,49 @@ from logs import (
     create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
     create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
 )
-
 from exercise import get_exc_info_day, get_exc_info_week
+from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_weekly_totals, insert_user_created_food, get_weekly_macronutrient_totals
 from nutrition import get_food_info_day, get_food_info_week, submit_food_info
 
-# not sure if last one is ever used
-from food_api.nutrition_logs import create_nutrition_log, get_nutrition_logs_by_patient, update_nutrition_log_by_id, delete_nutrition_log_by_id, get_weekly_totals, insert_user_created_food, get_weekly_macronutrient_totals
+# Semantic Search imports
+from food_api.semantic_search import get_openai_embedding, faiss_init, search_food
+import faiss
 
+# OpenAI Nutrient Generation imports
+from openai import OpenAI
+from werkzeug.utils import secure_filename
+import tempfile
+
+# Debugging and Logging imports
+from logger_config import logger
 from errors import DatabaseError, InputError
 
-from dotenv import load_dotenv
+# Environment imports
+import os
 from os import getenv
+from dotenv import load_dotenv
+
+# Other Utilities
+from datetime import timedelta, date, datetime
+import numpy as np
+import requests
+import base64
+import re
 import json
-import time
+
 
 load_dotenv()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = getenv("FLASK_SECRET_KEY")
 app.config['JWT_SECRET_KEY'] = getenv("JWT_SECRET_KEY")
-app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(
-    days=int(getenv("TOKEN_EXPIRY")))
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=int(getenv("TOKEN_EXPIRY")))
 app.config['DEBUG'] = False
 
 CORS(app)
 bcrypt = Bcrypt(app)
 jwt = JWTManager(app)
-client = OpenAI(
-    api_key=getenv("OPENAI_API_KEY"))
+client = OpenAI(api_key=getenv("OPENAI_API_KEY"))
 
 dbconfig = {
     "host": 'localhost',
@@ -65,6 +72,12 @@ pool = pooling.MySQLConnectionPool(
     pool_size=5,
     **dbconfig
 )
+with pool.get_connection() as db:
+    faiss_init(db)
+
+index = faiss.read_index("./food_api/food_embeddings.index")
+
+print("faiss loaded")
 
 
 @app.errorhandler(DatabaseError)
@@ -76,13 +89,9 @@ def handle_database_error(error):
 def handle_input_error(error):
     return jsonify({"msg": str(error)}), 400
 
-
-@app.route('/')
-def index():
-    return 'Welcome to the Flask App!'
-
-
 # Custom response for expired tokens
+
+
 @jwt.expired_token_loader
 def expired_token_callback(header, expired_token):
     logger.info('User token is expired! Header: %s', header)
@@ -113,6 +122,11 @@ def unauthorized_callback(error):
         'sub_status': 42,
         'message': 'Missing authorization header'
     }), 401
+
+
+@app.route('/')
+def homepage():
+    return 'Welcome to the Flask App!'
 
 
 @app.route('/delete-patient', methods=['DELETE'])
@@ -701,6 +715,7 @@ def get_weekly_exc_info():
 def cosine_similarity(v1, v2):
     return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
 
+
 @app.route('/food_list', methods=['GET'])
 @jwt_required()
 def get_food_list():
@@ -708,67 +723,40 @@ def get_food_list():
     hide_user_created = request.args.get('hide_user_created', '')
     show_all = request.args.get('show_all', '')
 
-    # Check if the search query is 2 characters or less
-    if len(search_query) <= 2:
-        return jsonify([])  # Return an empty list
-
     # Get the embedding for the search query
-    s = time.time()
     query_embedding = get_openai_embedding(search_query)
-    e = time.time()
-    print(f"time to fetch embedding vector: {e - s}")
-    # Convert from binary to array
-    query_embedding = np.frombuffer(query_embedding, dtype=np.float32)
-    # Determine the query based on whether to hide user-created foods
-    if hide_user_created == 'true':
-        query = "SELECT * FROM food_nutrient_info WHERE created_by_user = False"
-    else:
-        query = "SELECT * FROM food_nutrient_info"
+    query_embedding = np.array([np.frombuffer(query_embedding, dtype=np.float32)])  # Reshape for FAISS
 
-    # Execute the query and retrieve embeddings
+    # Perform FAISS search
+    top_k = 30 if show_all == 'true' else 10
+    food_codes, distances = search_food(index, query_embedding, top_k=top_k)
+
+    # Fetch the corresponding food items from the database using the food codes
+    if len(food_codes) == 0:
+        return jsonify([])  # Return an empty list if no food codes are found
+
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
             try:
-                s = time.time()
+                # Query the database for the food items with the found food codes
+                query = """
+                    SELECT * FROM food_nutrient_info
+                    WHERE food_code IN (%s)
+                """ % ','.join(map(str, food_codes.flatten()))
+
+                # Execute the query
                 cursor.execute(query)
                 foods = cursor.fetchall()
 
-                # Compute cosine similarity for each food item
-                food_similarities = []
-                similarity_threshold = 0.2  # Set your desired threshold here
-                for food in foods:
-                    embedding_binary = food['embedding_vector']
-                    if embedding_binary:
-                        food_embedding = np.frombuffer(
-                            embedding_binary, dtype=np.float32)
-                        similarity = cosine_similarity(
-                            query_embedding, food_embedding)
-                        if similarity >= similarity_threshold:
-                            food_similarities.append((food, similarity))
-
-                # Sort foods by similarity in descending order
-                food_similarities.sort(key=lambda x: x[1], reverse=True)
-
-                # Determine how many results to return
-                result_limit = 30 if show_all == 'true' else 10
-
-                # Return the top N results as JSON
-                top_foods = [food for food,
-                             _ in food_similarities[:result_limit]]
-                
                 # Remove the embedding vector from the response
-                top_foods = [{k: v for k, v in food.items() if k != "embedding_vector"}
-                             for food in top_foods]
-                e = time.time()
+                foods = [{k: v for k, v in food.items() if k != "embedding_vector"} for food in foods]
 
-                print(f"found {len(top_foods)} similar results")
-                print(f"time to fetch embedding vector: {e - s}")
-                return jsonify(top_foods)
-            
+                return jsonify(foods)
+
             except Exception as e:
                 logger.error("ERROR at /food_list fetching food data: %s", e)
-                raise DatabaseError(
-                    "ERROR at /food_list fetching food data") from e
+                raise DatabaseError("ERROR at /food_list fetching food data") from e
+
 
 @app.route('/food_nutrient_info', methods=['GET'])
 @jwt_required()
@@ -947,41 +935,6 @@ def get_patients_admin():
                     "ERROR at /get_patients_admin fetching patient data") from e
 
 
-@app.route('/analyze-image', methods=['POST'])
-@jwt_required()
-def analyze_image():
-    API_URL = 'https://vision.foodvisor.io/api/1.0/en/analysis/'
-    API_KEY = 'mcb98hBR.0Iv2DG99S1hUqUfspGdcOLJW64AxTjYM'
-
-    if 'image' not in request.files:
-        return jsonify({'error': 'No image file provided'}), 400
-
-    image = request.files['image']
-
-    # Create form data with the resized image file
-    form_data = {'image': (image.filename, image, 'image/jpeg')}
-    headers = {'Authorization': f'Api-Key {API_KEY}'}
-
-    response = requests.post(API_URL, files=form_data, headers=headers)
-
-    if response.status_code != 200:
-        return jsonify({'error': 'Error fetching food data'}), 500
-
-    print(response.json())
-
-    food_items = response.json()['items']
-    food_items_list = [
-        {
-            'displayName': food_option['food_info']['display_name'],
-            'nutrition': food_option['food_info']['nutrition']
-        }
-        for item in food_items
-        for food_option in item['food']
-    ]
-
-    return jsonify({'foodItems': food_items_list})
-
-
 @app.route('/openai_input', methods=['POST'])
 @jwt_required()
 def openai_input():
@@ -1092,7 +1045,6 @@ def openai_image_analysis():
 
             # Process the response
             print(response_data)
-            
             result_content = response_data.get('choices', [{}])[0].get(
                 'message', {}).get('content', '')
             result_content = re.search(
@@ -1141,6 +1093,7 @@ def get_recent_nutrition_logs():
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs: %s", e)
                 raise DatabaseError(
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port="5001")

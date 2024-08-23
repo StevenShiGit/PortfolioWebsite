@@ -1,6 +1,5 @@
 import mysql.connector
 from openai import OpenAI
-import json
 from os import getenv
 import nltk
 from nltk.corpus import stopwords

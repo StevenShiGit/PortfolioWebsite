@@ -137,3 +137,9 @@ Table nutrition_logs{
   amount FLOAT [NOT NULL]
   unit VARCHAR(256) [NOT NULL]
 }
+
+Table medications{
+  id INT [PRIMARY KEY, INCREMENT]
+  label VARCHAR(100) [NOT NULL]
+  dosages JSON // e.g. ['10 mg','20 mg','30 mg']
+}
