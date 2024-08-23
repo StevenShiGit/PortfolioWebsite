@@ -255,11 +255,11 @@ def get_name():
     with pool.get_connection() as db:
         with db.cursor(dictionary=True) as cursor:
             try:
-                sql = "SELECT first_name FROM patients where id = %s"
+                sql = "SELECT first_name, last_name FROM patients where id = %s"
                 values = [patient_id]
                 cursor.execute(sql, values)
-                first_name = cursor.fetchone()
-                return jsonify(first_name)
+                data = cursor.fetchone()
+                return jsonify(data)
             except Exception as e:
                 logger.error(
                     "ERROR at /get_name fetching patient data: %s", e)
