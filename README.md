@@ -11,7 +11,7 @@ Backend app for main site containing APIs for patient and admin portals
 4. Create a copy of .env.example, rename it ".env", and fill in details (e.g. MYSQL_PWD should be your local MySQL admin user's password)
 5. Create a local test database by running `database_init.py` (`python database_init.py`), please view the code before running the script as you may need to uncomment out some lines.
 6. Create a local food database by doing the following:
-   - getting a copy of `embeddings.json` and placing it in `Website-Backend/food_api/utils/data/` (so the file's new location will be at `Website-Backend/food_api/utils/data/embeddings.json`)
+   - getting a copy of `embeddings.json` from the Dropbox (`ECG/Patient Portal Files/embeddings.json`) and placing it in `Website-Backend/food_api/utils/data/`(so the file's new location will be at`Website-Backend/food_api/utils/data/embeddings.json`)
    - running `cd food_api` (if you are not already in the `food_api` directory) and run `python food_nutrient_info_init.py`
 7. Modify `app.py` (in the main directory). On the last line of the file, you should see the line `app.run(host='0.0.0.0', port="5001")`. On your local machine, you change this line to `app.run(debug=True, port="5001")`
 8. Finally, in your terminal (assuming you are in the main directory Website-Backend/), run `python app.py`.
