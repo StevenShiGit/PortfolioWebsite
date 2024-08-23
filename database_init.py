@@ -163,28 +163,6 @@ ALTER TABLE `exc_training_reflection_logs` ADD FOREIGN KEY (`patient_id`) REFERE
 ALTER TABLE `nutrition_logs` ADD FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`) ON DELETE CASCADE;
 """
 
-with mysql.connector.connect(
-    host='localhost',
-    user=getenv("MYSQL_USER"),
-    password=getenv("MYSQL_PWD")
-) as connection:
-    with connection.cursor() as cursor:
-        cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
-
-with mysql.connector.connect(
-    host='localhost',
-    user=getenv("MYSQL_USER"),
-    password=getenv("MYSQL_PWD"),
-    database="sampledb"
-) as connection:
-    # uncomment the line below to run database setup!
-    # setup_tables(connection)
-    # uncomment the line below to run foreign key constraint setup!
-    # setup_fk_constraints(connection)
-    # uncomment the line below to create test data!
-    # create_test_data(connection)
-    pass
-
 
 def setup_tables(connection):
     with connection.cursor() as cursor:
@@ -233,8 +211,7 @@ def create_test_data(connection):
             test_patient_params = tuple(test_patient_data.values())
             patient_values_string = ','.join(
                 ["%s" for i in range(len(test_patient_params))])
-            test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({
-                patient_values_string});"
+            test_patient_query = f"INSERT INTO patients ({patient_columns_string}) VALUES ({patient_values_string});"
             setup_cursor.execute(test_patient_query, test_patient_params)
             setup_cursor.fetchall()
             setup_cursor.execute("SELECT id FROM patients;")
@@ -244,3 +221,31 @@ def create_test_data(connection):
         except mysql.connector.Error as e:
             print('Error:', str(e))
             connection.rollback()
+
+
+def main():
+    with mysql.connector.connect(
+        host='localhost',
+        user=getenv("MYSQL_USER"),
+        password=getenv("MYSQL_PWD")
+    ) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE DATABASE IF NOT EXISTS sampledb")
+
+    with mysql.connector.connect(
+        host='localhost',
+        user=getenv("MYSQL_USER"),
+        password=getenv("MYSQL_PWD"),
+        database="sampledb"
+    ) as connection:
+        # uncomment the line below to run database setup!
+        # setup_tables(connection)
+        # uncomment the line below to run foreign key constraint setup!
+        # setup_fk_constraints(connection)
+        # uncomment the line below to create test data!
+        # create_test_data(connection)
+        pass
+
+
+if __name__ == "__main__":
+    main()
