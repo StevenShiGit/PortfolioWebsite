@@ -857,7 +857,7 @@ def nutrition_logs():
             for field in mandatory_fields:
                 if field not in entry:
                     return jsonify({"msg": f"Missing {field}"}), 400
-                if field == 'amount' and entry['amount'] <= 0:
+                if field == 'amount' and int(entry['amount']) <= 0:
                     return jsonify({"msg": "Amount must be greater than 0"}), 400
 
         with pool.get_connection() as db:
