@@ -110,7 +110,7 @@ def get_weekly_totals(db, patient_id, start_date, end_date):
             raise DatabaseError("Failed to get weekly totals") from e
 
     for key in totals:
-        if totals[key] is None:
+        if totals[key] in (None, ''):
             totals[key] = 0
         else:
             totals[key] = round(totals[key], 2)

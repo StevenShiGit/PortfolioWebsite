@@ -140,6 +140,6 @@ Table nutrition_logs{
 
 Table medications{
   id INT [PRIMARY KEY, INCREMENT]
-  label VARCHAR(100)
+  label VARCHAR(100) [NOT NULL]
   dosages JSON // e.g. ['10 mg','20 mg','30 mg']
 }

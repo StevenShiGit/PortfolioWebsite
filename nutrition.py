@@ -1,6 +1,8 @@
 from mysql.connector import Error
 from datetime import datetime, timedelta
-from os import getenv
+from logger_config import logger
+from errors import DatabaseError
+
 
 def get_food_info_week(db, patient_id):
     now = datetime.now()

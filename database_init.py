@@ -1,10 +1,6 @@
-from food_api.nutrition_logs import create_nutrition_log
-from logs import create_log, create_exc_log, create_training_log, create_reflection_log
 import mysql.connector
-from mysql.connector import pooling
 from dotenv import load_dotenv
 from os import getenv
-from datetime import date, timedelta
 load_dotenv()
 
 # See "schema.dbml" for instructions on updating this SQL when updating the database
@@ -140,9 +136,9 @@ CREATE TABLE IF NOT EXISTS `nutrition_logs` (
   `unit` VARCHAR(256) NOT NULL
 );
 
-CREATE TABLE `medications` (
+CREATE TABLE IF NOT EXISTS `medications` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
-  `label` VARCHAR(100),
+  `label` VARCHAR(100) NOT NULL,
   `dosages` JSON
 );
 """
@@ -187,14 +183,14 @@ with mysql.connector.connect(
     # setup_fk_constraints(connection)
     # uncomment the line below to create test data!
     # create_test_data(connection)
+    pass
 
 
 def setup_tables(connection):
     with connection.cursor() as cursor:
         try:
             for result in cursor.execute(table_setup_queries, multi=True):
-                if result.with_rows:
-                    print(result.fetchall())
+                print(result.fetchall())
         except mysql.connector.Error as e:
             print(str(e))
 
