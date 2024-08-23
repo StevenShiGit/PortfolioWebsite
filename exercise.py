@@ -2,6 +2,7 @@ import mysql.connector
 from logger_config import logger
 from errors import DatabaseError
 
+
 def get_exc_info_day(db, patient_id, date):
     sql = """
         SELECT exc_type, exc_resting_hr, exc_active_hr, 

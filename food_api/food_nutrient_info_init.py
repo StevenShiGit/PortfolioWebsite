@@ -1,63 +1,20 @@
 import pandas as pd
 import json
 import mysql.connector
+import numpy as np
 from dotenv import load_dotenv
 from os import getenv
 load_dotenv()
 
-# Load the CSV files
-food_stats = pd.read_csv('NUTRIENT AMOUNT.csv')
-food_name = pd.read_csv('FOOD NAME.csv', encoding='ISO-8859-1')
+# Load the embeddings from the JSON file
+with open('./utils/data/embeddings.json', 'r') as f:
+    embeddings_data = json.load(f)
 
-# Filter the food_stats for the relevant nutrient IDs
-nutrient_ids = [208, 204, 203, 205, 269]
-filtered_stats = food_stats[food_stats['NutrientID'].isin(nutrient_ids)]
+# Convert the embeddings JSON data to a dictionary for quick lookup by food_code
+embeddings_dict = {item['food_code']: item['embedding'] for item in embeddings_data}
 
-# Pivot the dataframe to have nutrient values as columns
-pivoted_stats = filtered_stats.pivot(
-    index='FoodID', columns='NutrientID', values='NutrientValue').reset_index()
-
-# Rename the columns based on the nutrient IDs
-pivoted_stats.columns.name = None
-pivoted_stats = pivoted_stats.rename(columns={
-    208: 'Calories',
-    204: 'Fat',
-    203: 'Protein',
-    205: 'Carbs',
-    269: 'Total Sugar'
-})
-
-# Merge the dataframes on FoodID
-merged = pd.merge(food_name, pivoted_stats, on='FoodID')
-
-# Create the new dataframe with the required columns
-result = merged[['FoodID', 'FoodCode', 'FoodDescription',
-                 'Calories', 'Fat', 'Protein', 'Carbs', 'Total Sugar']]
-
-result = result.drop('FoodID', axis=1)
-result = result.fillna(0)
-# print(result)
-result['serving_sizes'] = None
-
-measure_name = pd.read_csv("MEASURE NAME.csv", encoding='ISO-8859-1')
-measure_name = measure_name.drop(columns=['MeasureDescriptionF'], axis=1)
-
-conversion_factors = pd.read_csv(
-    "CONVERSION FACTOR.csv", encoding='ISO-8859-1')
-conversion_factors = conversion_factors.drop(
-    columns=['ConvFactorDateOfEntry'], axis=1)
-
-merged_df = pd.merge(conversion_factors, measure_name[[
-                     'MeasureID', 'MeasureDescription']], on='MeasureID', how='left')
-conversion_factors['MeasureID'] = merged_df['MeasureDescription']
-
-for i, row in result.iterrows():
-    food_id = row['FoodCode']
-    serving_sizes = conversion_factors[conversion_factors['FoodID'] == food_id][[
-        'MeasureID', 'ConversionFactorValue']].set_index('MeasureID').to_dict()['ConversionFactorValue']
-    result.at[i, 'serving_sizes'] = json.dumps(serving_sizes)
-
-print(result)
+# Load the CSV data into a pandas DataFrame
+final_dataset = pd.read_csv('./utils/data/final_dataset.csv')
 
 # Connect to the MySQL database
 with mysql.connector.connect(
@@ -68,6 +25,7 @@ with mysql.connector.connect(
 ) as connection:
     with connection.cursor() as cursor:
         try:
+            # Create the table if it doesn't already exist
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS food_nutrient_info (
                 food_code INT PRIMARY KEY,
@@ -79,21 +37,39 @@ with mysql.connector.connect(
                 total_sugar FLOAT,
                 serving_sizes TEXT,
                 created_by_user BOOLEAN DEFAULT 0, 
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                embedding_vector BLOB
             )
             """)
 
+            # Prepare the insert query
             insert_query = """
-            INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO food_nutrient_info (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, embedding_vector)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """
 
-            # Insert the dataframe records into the table
-            for row in result.itertuples(index=False):
-                cursor.execute(insert_query, tuple(row))
+            # Iterate over the rows in the DataFrame
+            for _, row in final_dataset.iterrows():
+                food_code = row['FoodCode']
+
+                # Find the corresponding embedding from the dictionary
+                embedding_vector = embeddings_dict.get(food_code)
+                if embedding_vector is not None:
+                    # Convert the embedding list to a BLOB
+                    embedding_blob = np.array(embedding_vector, dtype=np.float32).tobytes()
+                else:
+                    embedding_blob = None  # No embedding found for this food_code
+
+                # Insert the record into the table
+                cursor.execute(insert_query, (
+                    food_code, row['FoodDescription'], row['Calories'], row['Fat'], row['Protein'],
+                    row['Carbs'], row['Total Sugar'], row['serving_sizes'], embedding_blob
+                ))
 
             # Commit the transaction
             connection.commit()
-        except:
+
+        except Exception as e:
+            # Rollback the transaction in case of an error
             connection.rollback()
-            print("Error while creating table or inserting data for food_api")
+            print("Error while creating table or inserting data:", e)

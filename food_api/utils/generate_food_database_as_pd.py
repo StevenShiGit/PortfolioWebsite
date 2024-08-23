@@ -1,0 +1,58 @@
+import pandas as pd
+import json
+
+# Load the CSV files
+food_stats = pd.read_csv('./data/NUTRIENT AMOUNT.csv')
+food_name = pd.read_csv('./data/FOOD NAME.csv', encoding='ISO-8859-1')
+measure_name = pd.read_csv("./data/MEASURE NAME.csv", encoding='ISO-8859-1')
+conversion_factors = pd.read_csv(
+    "./data/CONVERSION FACTOR.csv", encoding='ISO-8859-1')
+
+# Filter the food_stats for the relevant nutrient IDs
+nutrient_ids = [208, 204, 203, 205, 269]
+filtered_stats = food_stats[food_stats['NutrientID'].isin(nutrient_ids)]
+
+# Pivot the dataframe to have nutrient values as columns
+pivoted_stats = filtered_stats.pivot(
+    index='FoodID', columns='NutrientID', values='NutrientValue').reset_index()
+
+# Rename the columns based on the nutrient IDs
+pivoted_stats.columns.name = None
+pivoted_stats = pivoted_stats.rename(columns={
+    208: 'Calories',
+    204: 'Fat',
+    203: 'Protein',
+    205: 'Carbs',
+    269: 'Total Sugar'
+})
+
+# Merge the dataframes on FoodID
+merged = pd.merge(food_name, pivoted_stats, on='FoodID')
+
+# Create the new dataframe with the required columns
+result = merged[['FoodID', 'FoodCode', 'FoodDescription',
+                 'Calories', 'Fat', 'Protein', 'Carbs', 'Total Sugar']]
+
+result = result.drop('FoodID', axis=1)
+result = result.fillna(0)
+# print(result)
+result['serving_sizes'] = None
+
+measure_name = measure_name.drop(columns=['MeasureDescriptionF'], axis=1)
+
+conversion_factors = conversion_factors.drop(
+    columns=['ConvFactorDateOfEntry'], axis=1)
+
+merged_df = pd.merge(conversion_factors, measure_name[[
+                     'MeasureID', 'MeasureDescription']], on='MeasureID', how='left')
+conversion_factors['MeasureID'] = merged_df['MeasureDescription']
+
+for i, row in result.iterrows():
+    food_id = row['FoodCode']
+    serving_sizes = conversion_factors[conversion_factors['FoodID'] == food_id][[
+        'MeasureID', 'ConversionFactorValue']].set_index('MeasureID').to_dict()['ConversionFactorValue']
+    result.at[i, 'serving_sizes'] = json.dumps(serving_sizes)
+
+print(result)
+
+result.to_csv('./data/final_dataset.csv', index=False)

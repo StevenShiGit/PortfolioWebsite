@@ -5,6 +5,9 @@ from logger_config import logger
 from errors import InputError, DatabaseError
 import json
 from food_api.semantic_search import get_openai_embedding
+import faiss
+import numpy as np
+
 """
 Frontend adds this to data:
 - food,
@@ -206,33 +209,41 @@ def insert_user_created_food(db, data):
                 return False
         except Error as e:
             logger.error(f"Failed to check if food exists in database: {e}")
-            raise DatabaseError(
-                "Failed to check if food exists in database") from e
+            raise DatabaseError("Failed to check if food exists in database") from e
 
+    # Fill missing nutrition data with default values
     nutrition_metrics = ['calories', 'fat', 'protein', 'carbs', 'total_sugar']
     for metric in nutrition_metrics:
         if metric not in data:
             data[metric] = 0
 
+    # Generate a new food code
     max_food_code = find_max_food_code(db)
     if max_food_code < 10000:
         data['food_code'] = 10000
     else:
         data['food_code'] = max_food_code + 1
 
+    # Handle serving sizes
     if 'unit' not in data:
         data['unit'] = json.dumps({'1 Serving': 1})
     else:
         data['unit'] = json.dumps({f"{data['unit']}": 1})
 
+    # Get the embedding vector for the new food
     embedding_vector = get_openai_embedding(data['food'])
 
-    query = """ INSERT INTO food_nutrient_info 
-            (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user, embedding_vector) 
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) """
-
-    values = (data['food_code'], data['food'], data['calories'], data['fat'],
-              data['protein'], data['carbs'], data['total_sugar'], data['unit'], data['created_by_user'], embedding_vector)
+    # SQL query to insert the new food item into the database
+    query = """ 
+        INSERT INTO food_nutrient_info 
+        (food_code, food_description, calories, fat, protein, carbs, total_sugar, serving_sizes, created_by_user, embedding_vector) 
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) 
+    """
+    values = (
+        data['food_code'], data['food'], data['calories'], data['fat'],
+        data['protein'], data['carbs'], data['total_sugar'], data['unit'],
+        data['created_by_user'], embedding_vector
+    )
 
     nutrition_id = None
     with db.cursor() as food_nutrient_info:
@@ -241,10 +252,24 @@ def insert_user_created_food(db, data):
             food_nutrient_info.execute(query, values)
             db.commit()
             nutrition_id = food_nutrient_info.lastrowid
+
+            # Load the existing FAISS index
+            index = faiss.read_index("./food_api/food_embeddings.index")
+
+            # Convert the embedding vector to a NumPy array and reshape
+            new_embedding = np.frombuffer(embedding_vector, dtype=np.float32).reshape(1, -1)
+
+            # Add the new embedding to the FAISS index with the corresponding food code as ID
+            index.add_with_ids(new_embedding, np.array([data['food_code']]))
+
+            # Save the updated index to the file
+            faiss.write_index(index, "./food_api/food_embeddings.index")
+
         except Error as e:
             db.rollback()
             logger.error(f"Failed to add food to database: {e}")
             raise DatabaseError("Failed to add food to database") from e
+
     return nutrition_id
 
 
