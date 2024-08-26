@@ -891,8 +891,9 @@ def nutrition_logs():
 @jwt_required()
 def nutrition_info_week():
     patient_id = get_jwt_identity()
+    date = request.args.get('date')
     with pool.get_connection() as db:
-        return get_food_info_week(db, patient_id)
+        return get_food_info_week(db, patient_id, date)
 
 
 @app.route('/nutrition_info_day', methods=['GET'])
