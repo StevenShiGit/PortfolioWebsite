@@ -888,6 +888,8 @@ def nutrition_logs():
 def nutrition_info_week():
     patient_id = get_jwt_identity()
     date = request.args.get('date')
+    if not date:
+        raise InputError("date not provided")
     with pool.get_connection() as db:
         return get_food_info_week(db, patient_id, date)
 
