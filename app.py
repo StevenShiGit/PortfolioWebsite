@@ -712,10 +712,6 @@ def get_weekly_exc_info():
         return (results)
 
 
-def cosine_similarity(v1, v2):
-    return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
-
-
 @app.route('/food_list', methods=['GET'])
 @jwt_required()
 def get_food_list():
@@ -1097,4 +1093,4 @@ def get_recent_nutrition_logs():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port="5001")
+    app.run(host='0.0.0.0', port=5001)

@@ -17,9 +17,6 @@ def get_food_info_week(db, patient_id, date):
         first_day = week_start.strftime("%Y-%m-%d")
         last_day = week_end.strftime("%Y-%m-%d")
 
-        print("first:", first_day)
-        print("last:", last_day)
-        
         sql = "SELECT * FROM nutrition_logs WHERE patient_id = %s AND date BETWEEN %s AND %s"
         values = [patient_id, first_day, last_day]
 
