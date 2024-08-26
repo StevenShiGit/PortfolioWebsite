@@ -464,7 +464,7 @@ def update_log_statuses(db, patient_id):
                 update_cursor.execute("UPDATE logs SET logs_STATUS = 'Completed - By Expiration' WHERE logs_ID = %s;", (log['logs_ID'],))
             db.commit()
             # Update logs that have passed their start date but not their end date to 'Accessible'
-            update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND logs_startdate <= %s AND logs_enddate >= %s AND logs_STATUS = 'Inaccessible';", (patient_id, curr_date, curr_date))
+            update_cursor.execute("SELECT logs_ID FROM logs WHERE patient_id = %s AND %s BETWEEN logs_startdate AND logs_enddate AND logs_STATUS = 'Inaccessible';", (patient_id, curr_date))
             logs_to_update = update_cursor.fetchall()
             update_cursor.execute("START TRANSACTION;")
             for log in logs_to_update:
