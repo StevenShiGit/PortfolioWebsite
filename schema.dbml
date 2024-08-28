@@ -24,6 +24,7 @@ Table patients {
   address VARCHAR(255) [NOT NULL]
   postal_code VARCHAR(10) [NOT NULL]
   biography TEXT
+  change_password_date DATE
 }
 
 Table admin {
@@ -136,10 +137,4 @@ Table nutrition_logs{
   total_sugar FLOAT [NOT NULL]
   amount FLOAT [NOT NULL]
   unit VARCHAR(256) [NOT NULL]
-}
-
-Table medications{
-  id INT [PRIMARY KEY, INCREMENT]
-  label VARCHAR(100) [NOT NULL]
-  dosages JSON // e.g. ['10 mg','20 mg','30 mg']
 }

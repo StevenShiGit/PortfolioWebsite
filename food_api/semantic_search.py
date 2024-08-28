@@ -1,10 +1,7 @@
-import mysql.connector
 from openai import OpenAI
-import json
 from os import getenv
 import nltk
 from nltk.corpus import stopwords
-from tqdm import tqdm
 import numpy as np
 from dotenv import load_dotenv
 import faiss
