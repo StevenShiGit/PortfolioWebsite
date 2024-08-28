@@ -1,5 +1,6 @@
 import mysql.connector
 import pandas as pd
+from datetime import datetime
 # Database connection configuration
 db_config_old = {
     'user': 'orhc-app',
@@ -35,7 +36,7 @@ df_appointments_with_id = df_appointments.merge(
 df_appointments_with_id = df_appointments_with_id.drop(columns=['fname', 'lname', 'first_name', 'last_name'])
 df_final_cleaned = df_appointments_with_id.dropna(subset=['patient_id'])
 df_final_cleaned['patient_id'] = df_final_cleaned['patient_id'].astype(int)
-df_final_cleaned['date'] = pd.to_datetime(df_final_cleaned['date'])
+df_final_cleaned['date'] = pd.to_datetime(datetime.strptime(df_final_cleaned['date'], '%m-%d-%Y').strftime('%Y-%m-%d'))
 print(df_final_cleaned)
 
 
