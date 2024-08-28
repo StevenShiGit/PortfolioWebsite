@@ -11,7 +11,7 @@ from mysql.connector import pooling
 # Log imports
 from logs import (
     create_log, get_log_by_id, delete_log_by_id, get_logs_by_patient, update_log_by_id, update_log_statuses, update_log_status_completed,
-    create_log_for_app, get_daysperweek,
+    create_log_for_app,
     create_exc_log, get_exc_logs_by_id, get_day_number_entry, update_exc_log_by_id,
     create_training_log, get_training_logs_by_id, update_training_log_by_id, update_other_exercise,
     create_reflection_log, get_reflection_log_by_id, update_reflection_log_by_id
@@ -500,22 +500,16 @@ def exc_log():
         created_on_app = data.pop('created_on_app', False)
         log_id = 0
         if created_on_app:
-            current_date = date.today().isoformat()
+            current_date = data.get('exc_date', date.today().isoformat())
             with pool.get_connection() as db:
-                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+                logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND '{current_date}' BETWEEN logs_startdate AND logs_enddate")
                 if len(logs) > 0:
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
                 else:
-                    log_id = create_log_for_app(db, patient_id)
-
-                daysperweek = get_daysperweek(db, patient_id, log_id)
-                currentDayNumber = get_day_number_entry(db, patient_id, log_id)
-                if currentDayNumber > daysperweek:
-                    data['log_id'] = create_log_for_app(db, patient_id)
-                    currentDayNumber = 1
+                    log_id = create_log_for_app(db, patient_id, data={"logs_startdate": current_date})
                 data['log_id'] = log_id
-                data['day_number_entry'] = currentDayNumber
+                data['day_number_entry'] = get_day_number_entry(db, patient_id, log_id)
 
         mandatory_fields = ['log_id', 'day_number_entry']
         for field in mandatory_fields:

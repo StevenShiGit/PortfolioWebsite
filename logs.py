@@ -238,8 +238,6 @@ def create_exc_log(db, patient_id, data):
     values_string = ','.join(["%s" for i in range(len(params))])
 
     query = f"INSERT INTO exc_logs ({columns_string}) VALUES ({values_string});"
-    print(query)
-    print(params)
     with db.cursor() as exc_cursor:
         try:
             exc_cursor.execute("START TRANSACTION")
@@ -255,7 +253,8 @@ def create_exc_log(db, patient_id, data):
 
 def get_exc_logs_by_id(db, patient_id, log_id):
     data = []
-    query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s;"
+    
+    query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s ORDER BY day_number_entry " + f"LIMIT {get_daysperweek(db, patient_id, log_id)};"
     with db.cursor(dictionary=True) as cursor:
         try:
             cursor.execute(query, (patient_id, log_id))
