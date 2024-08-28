@@ -38,17 +38,20 @@ def get_daysperweek(db, patient_id, log_id):
     return log['daysperweek'] if log else None
 
 
-def create_log_for_app(db, patient_id):
+def create_log_for_app(db, patient_id, data=None):
     current_date = date.today().isoformat()
-    data = {
+    log_data = {
         "patient_id": patient_id,
         "logs_startdate": current_date,
         "daysperweek": 7,
         "other_comments": "Made on app",
         "created_on_app": True
     }
+    
+    if data:
+        log_data.update(data)
 
-    log_id = create_log(db, patient_id, data)
+    log_id = create_log(db, patient_id, log_data)
     return log_id
 
 

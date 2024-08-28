@@ -700,14 +700,14 @@ def get_weekly_exc_info():
     patient_id = get_jwt_identity()
 
     log_id = 0
-    current_date = date.today().isoformat()
+    current_date = request.args.get('date', date.today().isoformat())
     with pool.get_connection() as db:
-        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND logs_startdate <= '{current_date}' AND logs_enddate >= '{current_date}'")
+        logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND '{current_date}' BETWEEN logs_startdate AND logs_enddate")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
         else:
-            log_id = create_log_for_app(db, patient_id)
+            log_id = create_log_for_app(db, patient_id, data={"logs_startdate": current_date})
         results = get_exc_info_week(db, log_id, patient_id)
         return (results)
 
