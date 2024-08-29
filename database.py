@@ -4,7 +4,6 @@
 # sudo /usr/local/mysql-8.4.0-macos14-arm64/support-files/mysql.server restart
 
 # this file is for any database calls you want to make!
-import json
 import mysql.connector
 from dotenv import load_dotenv
 from os import getenv
@@ -57,26 +56,5 @@ with mysql.connector.connect(
     database='sampledb'  # actual database name
 ) as connection:
     with connection.cursor(dictionary=True) as cursor:
-        #         cursor.execute("""CREATE TABLE IF NOT EXISTS `medications` (
-        #   `id` INT PRIMARY KEY AUTO_INCREMENT,
-        #   `label` VARCHAR(100) NOT NULL,
-        #   `dosages` JSON
-        # );""")
-        
-        cursor.execute("SELECT * FROM medications WHERE dosages NOT NULL LIMIT 1")
-        print(cursor.fetchall())
-        # cursor.execute("DROP TABLE medications")
-        # try:
-        #     for med in medications:
-        #         if med.get('dosages'):
-        #             cursor.execute(
-        #                 "INSERT INTO medications (label, dosages) VALUES (%s, %s)", (med['label'], json.dumps(med['dosages'])))
-        #         else:
-        #             cursor.execute(
-        #                 "INSERT INTO medications (label) VALUES (%s)", (med['label'],))
-        #         cursor.fetchall()
-        #     connection.commit()
-        # except mysql.connector.Error as e:
-        #     print(str(e))
-        #     connection.rollback()
-        # select_table(connection, 'patients')
+        select_table(connection, 'patients')
+        pass
