@@ -147,8 +147,8 @@ CREATE TABLE IF NOT EXISTS `appointments` (
 
 CREATE TABLE IF NOT EXISTS `expo_token` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
-  `patient_id` INT,
-  `token` VARCHAR(255)
+  `patient_id` INT NOT NULL,
+  `token` VARCHAR(255) NOT NULL
 );
 """
 

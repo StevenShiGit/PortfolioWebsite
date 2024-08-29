@@ -150,6 +150,6 @@ Table appointments{
 
 Table expo_token{
   id INT [PRIMARY KEY, INCREMENT]
-  patient_id INT
-  token VARCHAR(255)
+  patient_id INT [NOT NULL]
+  token VARCHAR(255) [NOT NULL]
 }

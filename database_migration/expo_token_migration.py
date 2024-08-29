@@ -32,7 +32,7 @@ df_tokens_with_id = df_tokens.merge(
     df_patients, how='left', left_on=['email'], right_on=['email_address'])
 
 # Drop unnecessary columns
-df_tokens_with_id = df_tokens_with_id.drop(columns=['email', 'email_address'])
+df_tokens_with_id = df_tokens_with_id.drop(columns=['id', 'email', 'email_address'])
 df_final_cleaned = df_tokens_with_id.dropna(subset=['patient_id'])
 df_final_cleaned['patient_id'] = df_final_cleaned['patient_id'].astype(int)
 print(df_final_cleaned)
