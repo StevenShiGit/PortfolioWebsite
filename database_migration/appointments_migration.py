@@ -33,10 +33,10 @@ df_appointments_with_id = df_appointments.merge(
     df_patients, how='left', left_on=['fname', 'lname'], right_on=['first_name', 'last_name'])
 
 # Drop unnecessary columns
-df_appointments_with_id = df_appointments_with_id.drop(columns=['fname', 'lname', 'first_name', 'last_name'])
+df_appointments_with_id = df_appointments_with_id.drop(columns=['id', 'fname', 'lname', 'first_name', 'last_name'])
 df_final_cleaned = df_appointments_with_id.dropna(subset=['patient_id'])
 df_final_cleaned['patient_id'] = df_final_cleaned['patient_id'].astype(int)
-df_final_cleaned['date'] = pd.to_datetime(datetime.strptime(df_final_cleaned['date'], '%m-%d-%Y').strftime('%Y-%m-%d'))
+df_final_cleaned['date'] = pd.to_datetime(df_final_cleaned['date'], format='%m-%d-%Y')
 print(df_final_cleaned)
 
 
@@ -56,3 +56,6 @@ with mysql.connector.connect(**db_config_new) as conn_new:
         for row in df_final_cleaned[columns].itertuples(index=False, name=None):
             cursor_new.execute(insert_query, row)
         conn_new.commit()
+
+        cursor_new.execute("SELECT * FROM appointments LIMIT 10;")
+        print(cursor_new.fetchall())
