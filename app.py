@@ -5,8 +5,14 @@ from flask_jwt_extended import JWTManager, create_access_token, jwt_required, ge
 from flask_cors import CORS
 
 # MySQL imports
+from httpx import get
 import mysql.connector
 from mysql.connector import pooling
+
+# Scheduler imports
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+import atexit
 
 # Log imports
 from logs import (
@@ -28,6 +34,11 @@ import faiss
 from openai import OpenAI
 from werkzeug.utils import secure_filename
 import tempfile
+
+# Appointment imports
+from from_oscar import add_oscar_appts_to_db
+from push_notification import push_notifications, email_notifications
+from appointments import get_appts_by_patient, get_next_appt
 
 # Debugging and Logging imports
 from logger_config import logger
@@ -69,16 +80,30 @@ dbconfig = {
 
 pool = pooling.MySQLConnectionPool(
     pool_name="mypool",
-    pool_size=5,
+    pool_size=10,
     **dbconfig
 )
 with pool.get_connection() as db:
     faiss_init(db)
-
 index = faiss.read_index("./food_api/food_embeddings.index")
-
 print("faiss loaded")
 
+def daily_oscar_appts_job():
+    with pool.get_connection() as db:
+        # Update appointments database with today's appointments
+        add_oscar_appts_to_db(db)
+        # Send push notifications to any patients with an appointment tomorrow
+        push_notifications(db)
+        # Send email notifications to any patients with an appointment tomorrow
+        email_notifications(db)
+
+scheduler = BackgroundScheduler()
+eight_am_daily = CronTrigger(hour=8, minute=0)
+scheduler.add_job(func=daily_oscar_appts_job, trigger=eight_am_daily)
+# Runs daily
+scheduler.start()
+# Shuts down the scheduler when exiting the app
+atexit.register(lambda: scheduler.shutdown())
 
 @app.errorhandler(DatabaseError)
 def handle_database_error(error):
@@ -669,7 +694,7 @@ def complete_log(log_id):
     ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
     if not patient_id:
-        raise InputError("Missing parameter 'patient_id'")
+        return jsonify({"msg": "Missing parameter 'patient_id'"}), 400
 
     with pool.get_connection() as db:
         update_log_status_completed(db, patient_id, log_id)
@@ -694,7 +719,7 @@ def get_weekly_exc_info():
     log_id = 0
     current_date = request.args.get('date')
     if not current_date:
-        raise InputError("Missing parameter 'date'")
+        return jsonify({"msg": "Missing parameter 'date'"}), 400
     
     with pool.get_connection() as db:
         logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND '{current_date}' BETWEEN logs_startdate AND logs_enddate")
@@ -884,7 +909,7 @@ def nutrition_info_week():
     patient_id = get_jwt_identity()
     date = request.args.get('date')
     if not date:
-        raise InputError("date not provided")
+        return jsonify({"msg": "Missing parameter 'date'"}), 400
     with pool.get_connection() as db:
         return get_food_info_week(db, patient_id, date)
 
@@ -1087,6 +1112,63 @@ def get_recent_nutrition_logs():
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs: %s", e)
                 raise DatabaseError(
                     "ERROR at /get_recent_nutrition_logs fetching nutrition logs") from e
+
+
+@app.route('/appointments', methods=['GET'])
+@jwt_required()
+def oscar_appointments():
+    patient_id = get_jwt_identity() if claims['role'] == 'patient' else request.args.get('patient_id')
+    if not patient_id:
+        return jsonify({"msg": "Missing patient_id"}), 400
+    with pool.get_connection() as db:
+        return jsonify({'appts': get_appts_by_patient(db, patient_id)}), 200
+
+
+@app.route('/day_appointments', methods=['GET'])
+@jwt_required()
+def day_appointments():
+    patient_id = get_jwt_identity()
+    appt_date = request.args.get('date', date.today().isoformat())
+    with pool.get_connection() as db:
+        return jsonify({'appts': get_appts_by_patient(db, patient_id, f'date = {appt_date}')}), 200
+
+
+@app.route('/next_appointment', methods=['GET'])
+@jwt_required()
+def next_appointment():
+    patient_id = get_jwt_identity()
+    with pool.get_connection() as db:
+        appt = get_next_appt(db, patient_id)
+        if appt:
+            return jsonify(appt), 200
+        else:
+            return jsonify({"msg": "No upcoming appointments"}), 204
+
+
+@app.route('/submit_expo_token', methods=['POST'])
+@jwt_required()
+def submit_expo_token():
+    patient_id = get_jwt_identity()
+    data = request.get_json()
+    if 'token' not in data:
+        return jsonify({'msg': "Missing param 'token' for expo token"}), 400
+    
+    with pool.get_connection() as db:
+        with db.cursor(dictionary=True) as cursor:
+            cursor.execute("SELECT token FROM expo_token WHERE patient_id = %s", (patient_id,))
+            rows = cursor.fetchall()
+            for row in rows:
+                if data['token'] == row['token']:
+                    return jsonify({'msg': "Expo token already exists"}), 204
+            try:
+                cursor.execute("START TRANSACTION")
+                cursor.execute("INSERT INTO expo_token (patient_id, token) VALUES (%s, %s)", (patient_id, data['token']))
+                db.commit()
+            except Exception as e:
+                db.rollback()
+                logger.error("Error inserting expo token: %s", e)
+                return jsonify({'msg': "Failed to submit expo token"}), 500
+    return jsonify({'msg': "Expo token submitted!"}), 201
 
 
 if __name__ == '__main__':
