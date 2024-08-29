@@ -1,4 +1,4 @@
-from datetime import timedelta, date
+from datetime import datetime, timedelta, date
 from mysql.connector import Error
 from errors import DatabaseError, InputError
 from logger_config import logger
@@ -32,24 +32,19 @@ def get_end_date(logs_startdate, daysperweek):
     return end_date.isoformat()
 
 
-# internal logic, user's should not be able to directly call this
-def get_daysperweek(db, patient_id, log_id):
-    log = get_log_by_id(db, patient_id, log_id)
-    return log['daysperweek'] if log else None
-
-
-def create_log_for_app(db, patient_id, data=None):
-    current_date = date.today().isoformat()
+def create_log_for_app(db, patient_id, date):
+    date_object = datetime.strptime(date, '%Y-%m-%d')
+    # Sets start date as most recent Monday
+    week_start = date_object - timedelta(days=date_object.weekday())
+    week_start_sql = week_start.strftime('%Y-%m-%d')
+    
     log_data = {
         "patient_id": patient_id,
-        "logs_startdate": current_date,
+        "logs_startdate": week_start_sql,
         "daysperweek": 7,
         "other_comments": "Made on app",
         "created_on_app": True
     }
-    
-    if data:
-        log_data.update(data)
 
     log_id = create_log(db, patient_id, log_data)
     return log_id
@@ -253,8 +248,10 @@ def create_exc_log(db, patient_id, data):
 
 def get_exc_logs_by_id(db, patient_id, log_id):
     data = []
-    
-    query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s ORDER BY day_number_entry " + f"LIMIT {get_daysperweek(db, patient_id, log_id)};"
+    log = get_log_by_id(db, patient_id, log_id)
+    daysperweek = log['daysperweek'] if log else 7
+    # Limit to 7 days per week for website display (to avoid cross-compatibility issues with app since app users can submit >7 exc_logs per week)
+    query = "SELECT * FROM exc_logs WHERE patient_id = %s and log_id = %s ORDER BY day_number_entry " + f"LIMIT {daysperweek};"
     with db.cursor(dictionary=True) as cursor:
         try:
             cursor.execute(query, (patient_id, log_id))

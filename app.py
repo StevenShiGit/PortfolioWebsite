@@ -90,8 +90,6 @@ def handle_input_error(error):
     return jsonify({"msg": str(error)}), 400
 
 # Custom response for expired tokens
-
-
 @jwt.expired_token_loader
 def expired_token_callback(header, expired_token):
     logger.info('User token is expired! Header: %s', header)
@@ -507,7 +505,7 @@ def exc_log():
                     log_id = logs[-1]['logs_ID']  # get latest valid result
                 # otherwise create new log
                 else:
-                    log_id = create_log_for_app(db, patient_id, data={"logs_startdate": current_date})
+                    log_id = create_log_for_app(db, patient_id, current_date)
                 data['log_id'] = log_id
                 data['day_number_entry'] = get_day_number_entry(db, patient_id, log_id)
 
@@ -671,7 +669,7 @@ def complete_log(log_id):
     ) if claims['role'] == 'patient' else request.args.get('patient_id')
 
     if not patient_id:
-        return jsonify({"msg": "Missing patient_id"}), 400
+        raise InputError("Missing parameter 'patient_id'")
 
     with pool.get_connection() as db:
         update_log_status_completed(db, patient_id, log_id)
@@ -694,14 +692,17 @@ def get_weekly_exc_info():
     patient_id = get_jwt_identity()
 
     log_id = 0
-    current_date = request.args.get('date', date.today().isoformat())
+    current_date = request.args.get('date')
+    if not current_date:
+        raise InputError("Missing parameter 'date'")
+    
     with pool.get_connection() as db:
         logs = get_logs_by_patient(db, patient_id, f"created_on_app = TRUE AND '{current_date}' BETWEEN logs_startdate AND logs_enddate")
         if len(logs) > 0:
             log_id = logs[-1]['logs_ID']  # get latest valid result
         # otherwise create new log
         else:
-            log_id = create_log_for_app(db, patient_id, data={"logs_startdate": current_date})
+            log_id = create_log_for_app(db, patient_id, current_date)
         results = get_exc_info_week(db, log_id, patient_id)
         return (results)
 
