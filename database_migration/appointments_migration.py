@@ -1,6 +1,5 @@
 import mysql.connector
 import pandas as pd
-from datetime import datetime
 # Database connection configuration
 db_config_old = {
     'user': 'orhc-app',

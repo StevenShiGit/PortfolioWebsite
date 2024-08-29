@@ -138,3 +138,18 @@ Table nutrition_logs{
   amount FLOAT [NOT NULL]
   unit VARCHAR(256) [NOT NULL]
 }
+
+Table appointments{
+  id INT [PRIMARY KEY, INCREMENT]
+  patient_id INT [NOT NULL]
+  status VARCHAR(10) [NOT NULL]
+  startTime VARCHAR(10) [NOT NULL]
+  reason VARCHAR(255) [NOT NULL]
+  date DATE [NOT NULL]
+}
+
+Table expo_token{
+  id INT [PRIMARY KEY, INCREMENT]
+  patient_id INT
+  token VARCHAR(255)
+}

@@ -136,10 +136,19 @@ CREATE TABLE IF NOT EXISTS `nutrition_logs` (
   `unit` VARCHAR(256) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS `medications` (
+CREATE TABLE IF NOT EXISTS `appointments` (
   `id` INT PRIMARY KEY AUTO_INCREMENT,
-  `label` VARCHAR(100) NOT NULL,
-  `dosages` JSON
+  `patient_id` INT NOT NULL,
+  `status` VARCHAR(10) NOT NULL,
+  `start_time` VARCHAR(10) NOT NULL,
+  `reason` VARCHAR(255) NOT NULL,
+  `date` DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS `expo_token` (
+  `id` INT PRIMARY KEY AUTO_INCREMENT,
+  `patient_id` INT,
+  `token` VARCHAR(255)
 );
 """
 
