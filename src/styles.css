@@ -264,24 +264,12 @@ html { scroll-behavior: smooth; }
 
 /* Work cards */
 .work-card { background: #1a1b20; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; }
-.work-header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; background: transparent; color: var(--text); border: none; cursor: pointer; text-align: left; }
+.work-header { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; background: transparent; color: var(--text); text-align: left; }
 .work-left { display: flex; gap: 14px; align-items: center; }
 .work-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
 .work-logo.initials { color: var(--text); }
-.work-header:hover { background: rgba(255,255,255,0.03); }
 .work-titles h3 { margin: 0; }
 .work-titles .muted { display: block; }
-.chevron { transition: transform 0.2s ease; font-size: 24px; }
-.chevron.rotate { transform: rotate(90deg); }
-.work-details { padding: 0 20px 16px 20px; animation: drop 180ms ease-out; }
-.work-details ul { margin: 12px 0 0; }
-.work-details li { margin: 8px 0; }
-
-@keyframes drop {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 /* Skills & Tools Section */
 .skills-section {
   background: linear-gradient(135deg, rgba(124,92,255,0.05) 0%, rgba(33,210,255,0.05) 100%);
